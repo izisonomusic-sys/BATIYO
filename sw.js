@@ -1,7 +1,7 @@
 /* BATIYO — Service worker PWA
    Version réseau prioritaire : récupère les dernières modifications dès qu'Internet est disponible.
    Le cache reste disponible comme secours hors connexion. */
-const CACHE = 'batiyo-v29';
+const CACHE = 'batiyo-v30';
 const ASSETS = [
   './',
   './index.html',
@@ -26,7 +26,8 @@ const ASSETS = [
   './src/17-screens-docs.js',
   './src/18-screens-ops.js',
   './src/20-screens-admin.js',
-  './src/19-app.js'
+  './src/19-app.js',
+  './src/21-zenit.js'
 ];
 
 self.addEventListener('install', (event) => {
