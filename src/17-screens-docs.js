@@ -455,7 +455,7 @@
             '<div class="cell-sub">' + B.num(l.quantity) + ' × ' + B.money(l.unit_price) + '</div></td>' +
             '<td class="num col-opt">' + B.num(l.quantity) + '</td><td class="num col-opt">' + B.money(l.unit_price) + '</td><td class="num strong">' + B.money(l.total) + '</td></tr>';
         }).join('') + '</tbody></table></div></div>');
-      B.$('[data-editlines]', lines).addEventListener('click', function () { state.step = 3; B.router.refresh(); });
+      B.$('[data-editlines]', lines).addEventListener('click', function () { state.step = 2; B.router.refresh(); });
       body.appendChild(lines);
 
       const totalsCard = B.el('<div class="card"></div>');
@@ -501,7 +501,7 @@
           const firstError = Object.keys(errs.errors)[0];
           ui().toast(errs.errors[firstError], 'error');
           if (firstError === 'client_id') { state.step = 1; B.router.refresh(); }
-          if (firstError === 'lines') { state.step = 3; B.router.refresh(); }
+          if (firstError === 'lines') { state.step = 2; B.router.refresh(); }
           return;
         }
         const saved = save(false);
