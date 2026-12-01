@@ -699,16 +699,16 @@
       '<div class="divider"></div><div class="row-between"><span class="muted small">Abonnement</span><strong>' + h(selected.name) + '</strong></div>' +
       '<div class="row-between mt-8"><span class="muted small">Montant à payer</span><strong>' + h(selected.price) + '</strong></div>' +
       '<p class="tiny muted mt-12">Montant affiché en FCFA (XOF). Les moyens proposés dépendent du pays et de l’activation de votre compte marchand.</p></section>' +
-      '<section class="card card-pad-lg"><h2>Vos coordonnées</h2><p class="muted small mt-8">Le paiement est lancé depuis BATIYO via PayDunya SoftPay. Selon l’opérateur, une validation sur votre téléphone ou dans son application peut être nécessaire.</p>' +
+      '<section class="card card-pad-lg"><h2>Vos coordonnées</h2><p class="muted small mt-8">Monerails est utilisé en priorité. Si le service ou l’opérateur n’est pas disponible avant la création du paiement, PayDunya SoftPay prend automatiquement le relais. Selon l’opérateur, confirmez sur votre téléphone ou dans son application.</p>' +
       '<form id="subscriptionForm" class="form-grid mt-16" novalidate>' +
       '<div class="field"><label for="subscriberName">Nom et prénom</label><input class="input" id="subscriberName" name="name" type="text" autocomplete="name" placeholder="Ex. : Kossi Amégan" required></div>' +
       '<div class="field"><label for="subscriberEmail">Adresse e-mail</label><input class="input" id="subscriberEmail" name="email" type="email" autocomplete="email" placeholder="vous@exemple.com" required></div>' +
-      '<div class="field"><label for="subscriberCountry">Pays</label><select class="input" id="subscriberCountry" name="country" required>' + countryOptions + '</select><span class="hint">PayDunya SoftPay annonce actuellement ces six pays.</span></div>' +
+      '<div class="field"><label for="subscriberCountry">Pays</label><select class="input" id="subscriberCountry" name="country" required>' + countryOptions + '</select><span class="hint">Les opérateurs disponibles dépendent du pays et de l’activation de chaque prestataire.</span></div>' +
       '<div class="field"><label for="subscriberOperator">Moyen de paiement</label><select class="input" id="subscriberOperator" name="operator" required></select></div>' +
       '<div class="field"><label for="subscriberPhone">Numéro de téléphone</label><input class="input" id="subscriberPhone" name="phone" type="tel" autocomplete="tel" placeholder="+228 90 12 34 56" required><span class="hint" id="subscriberPhoneHint">Avec l’indicatif du pays sélectionné.</span></div>' +
       '<div class="field" id="subscriberAddressField"><label for="subscriberAddress">Ville / adresse (si demandé par l’opérateur)</label><input class="input" id="subscriberAddress" name="address" type="text" autocomplete="street-address" placeholder="Ex. : Lomé"></div>' +
       '<div class="field" id="subscriberOtpField" hidden><label for="subscriberOtp">Code de paiement OTP</label><input class="input" id="subscriberOtp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Code obtenu auprès de votre opérateur"><span class="hint">Ne saisissez ici que le code de paiement généré par l’opérateur, jamais votre code secret Mobile Money.</span></div>' +
-      '<div class="banner banner-info"><span>' + ui().icon('smartphone', 18) + '</span><span>Votre abonnement BATIYO sera activé dès que le paiement aura été confirmé par PayDunya.</span></div>' +
+      '<div class="banner banner-info"><span>' + ui().icon('smartphone', 18) + '</span><span>Votre abonnement BATIYO sera activé uniquement après confirmation vérifiée du paiement par le prestataire.</span></div>' +
       '<button class="btn btn-primary btn-lg btn-block" type="submit">Lancer le paiement sécurisé</button>' +
       '<p id="checkoutFeedback" class="tiny muted" role="status">Connectez-vous à votre compte BATIYO avant de payer.</p></form></section></div>' +
       '<div class="center mt-16"><a href="#/pricing" class="btn btn-ghost btn-sm">' + ui().icon('arrowLeft', 15) + ' Changer de formule</a></div>', true);
@@ -779,7 +779,7 @@
       feedback.className = 'tiny muted';
       feedback.textContent = 'Création de la demande de paiement sécurisée. Ne fermez pas cette page.';
       try {
-        const result = await B.DataRepository.remote.client.functions.invoke('paydunya-softpay', {
+        const result = await B.DataRepository.remote.client.functions.invoke('payment-router', {
           body: {
             plan_id: selected.id, country_code: country.code, operator: operator,
             customer_name: name, email: email, phone: phone,
@@ -798,23 +798,46 @@
             throw new Error('Le paiement n’a pas pu être lancé. Veuillez choisir un autre moyen de paiement ou contacter le support BATIYO.');
           }
           if (errorCode === 'softpay_operator_sandbox_unavailable') {
-            throw new Error('Le paiement Mobile Money n’est pas activé en mode production. Vérifiez PAYDUNYA_MODE=live dans les secrets Supabase.');
+            throw new Error('Les prestataires de paiement ne sont pas encore configurés en production. Vérifiez leurs clés et leur activation dans les secrets Supabase.');
           }
           throw new Error((errorData && errorData.message) || result.error.message || 'Le service de paiement a retourné une erreur.');
         }
         const data = result.data || {};
         if (!data.success) throw new Error(data.message || data.error || 'Impossible de lancer le paiement.');
-        feedback.className = 'banner banner-info';
+        feedback.className = data.fallback ? 'banner banner-warn' : 'banner banner-info';
         feedback.textContent = data.message || 'Demande envoyée. Suivez les instructions de votre opérateur.';
+        if (data.provider) {
+          const providerLine = B.el('<p class="tiny muted mt-8"></p>');
+          providerLine.textContent = data.provider === 'monerails' ? 'Prestataire : Monerails' : 'Prestataire : PayDunya SoftPay (secours)';
+          form.insertBefore(providerLine, feedback.nextSibling);
+        }
         if (data.action_url) {
-          const action = B.el('<a class="btn btn-primary btn-block mt-12" target="_blank" rel="noopener noreferrer">Ouvrir le moyen de paiement</a>');
+          const action = B.el('<a class="btn btn-primary btn-block mt-12" target="_blank" rel="noopener noreferrer">Continuer si votre opérateur le demande</a>');
           action.href = data.action_url;
           form.insertBefore(action, feedback.nextSibling);
         }
-        if (data.action_url && data.action_label) {
-          const label = B.el('<p class="tiny muted mt-8"></p>');
-          label.textContent = data.action_label;
-          form.insertBefore(label, feedback.nextSibling);
+        if (data.subscription_id) {
+          const statusLine = B.el('<p class="tiny muted mt-8" aria-live="polite">Vérification de la confirmation du paiement…</p>');
+          form.insertBefore(statusLine, feedback.nextSibling);
+          for (let check = 0; check < 30; check++) {
+            await new Promise(function (resolve) { setTimeout(resolve, 4000); });
+            if (!wrap.isConnected) break;
+            const statusResult = await B.DataRepository.remote.client.functions.invoke('payment-status', { body: { subscription_id: data.subscription_id } });
+            const statusData = statusResult && statusResult.data ? statusResult.data : null;
+            if (statusData && statusData.status === 'active') {
+              statusLine.className = 'tiny tone-success mt-8';
+              statusLine.textContent = 'Paiement confirmé ! Votre abonnement BATIYO Pro est maintenant actif.';
+              feedback.className = 'banner banner-success';
+              feedback.textContent = 'Merci ! Votre paiement a été confirmé.';
+              break;
+            }
+            if (statusData && ['failed', 'expired', 'cancelled'].indexOf(statusData.status) >= 0) {
+              statusLine.className = 'tiny tone-danger mt-8';
+              statusLine.textContent = 'Le paiement n’a pas abouti. Vous pouvez recommencer depuis la page des abonnements.';
+              break;
+            }
+            statusLine.textContent = 'Paiement en attente de confirmation…';
+          }
         }
       } catch (error) {
         feedback.className = 'banner banner-warn';
