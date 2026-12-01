@@ -631,7 +631,8 @@
   const SUBSCRIPTION_PLANS = [
     { id: '1-mois', name: '1 mois', price: '3 500 FCFA', duration: '30 jours', note: 'Pour démarrer avec BATIYO Pro' },
     { id: '2-mois', name: '2 mois', price: '7 000 FCFA', duration: '60 jours', note: 'Pour garder le rythme de vos chantiers' },
-    { id: '6-mois', name: '6 mois', price: '35 000 FCFA', duration: '180 jours', note: 'Pour une utilisation sur la durée' }
+    { id: '6-mois', name: '6 mois', price: '21 000 FCFA', duration: '180 jours', note: 'Pour une utilisation sur la durée' },
+    { id: '12-mois', name: '1 an', price: '40 000 FCFA', duration: '12 mois', note: 'Pour profiter de BATIYO Pro toute l’année' }
   ];
 
   function pricing() {
@@ -651,7 +652,7 @@
     return publicPage('Choisissez votre abonnement', 'Sélectionnez la durée qui correspond à votre activité. Chaque formule BATIYO Pro donne accès aux fonctionnalités avancées.',
       '<section class="pricing-intro mt-24"><span class="eyebrow">' + ui().icon('creditCard', 15) + ' BATIYO Pro</span>' +
       '<h2>Un abonnement. Toute votre activité mieux suivie.</h2><p class="muted">Choisissez votre durée, puis renseignez vos coordonnées pour préparer le paiement mobile.</p></section>' +
-      '<div class="grid grid-3-md subscription-grid mt-16">' + cards + '</div>' +
+      '<div class="grid grid-2 grid-4-md subscription-grid mt-16">' + cards + '</div>' +
       '<section class="free-plan card mt-24"><div><strong>Vous préférez commencer gratuitement ?</strong>' +
       '<p class="tiny muted mt-8">10 devis et 10 factures gratuits à vie, avec création de brouillons sans limite.</p></div>' +
       '<a class="btn btn-ghost" href="#/register">Créer mon compte gratuit</a></section>' +

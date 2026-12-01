@@ -13,7 +13,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const PLANS: Record<string, { months: number; amount: number; label: string }> = {
   "1-mois": { months: 1, amount: 3500, label: "BATIYO Pro - 1 mois" },
   "2-mois": { months: 2, amount: 7000, label: "BATIYO Pro - 2 mois" },
-  "6-mois": { months: 6, amount: 35000, label: "BATIYO Pro - 6 mois" }
+  "6-mois": { months: 6, amount: 21000, label: "BATIYO Pro - 6 mois" },
+  "12-mois": { months: 12, amount: 40000, label: "BATIYO Pro - 1 an" }
 };
 
 type PaymentInput = {
