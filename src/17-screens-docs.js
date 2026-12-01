@@ -349,10 +349,9 @@
         }
         rows.forEach(function (item) {
           const row = B.el('<button class="list-item"></button>');
-          const price = item.last_price != null ? item.last_price : item.default_price;
-          row.innerHTML = '<div class="avatar">' + ui().icon('box', 17) + '</div><div class="body"><div class="t1">' + h(item.name) + '</div><div class="t2">' + h(B.catalogCategory(item.category).label) + '</div></div><div class="end"><div class="strong mono">' + B.money(price || 0) + '</div><div class="tiny muted">Prix indicatif</div></div>' + ui().icon('plus', 17);
+          row.innerHTML = '<div class="avatar">' + ui().icon('box', 17) + '</div><div class="body"><div class="t1">' + h(item.name) + '</div></div><div class="end">' + ui().icon('plus', 17) + '</div>';
           row.addEventListener('click', function () {
-            state.doc.lines.push({ id: B.uid('li'), catalog_item_id: item.id, description: item.name, quantity: 1, unit: item.unit || 'unite', unit_price: Number(price) || 0 });
+            state.doc.lines.push({ id: B.uid('li'), catalog_item_id: item.id, description: item.name, quantity: 1, unit: item.unit || 'unite', unit_price: 0 });
             markDirty();
             B.router.refresh();
           });
