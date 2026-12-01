@@ -631,7 +631,7 @@
   const SUBSCRIPTION_PLANS = [
     { id: '1-mois', name: '1 mois', price: '3 500 FCFA', duration: '30 jours', note: 'Pour démarrer avec BATIYO Pro' },
     { id: '2-mois', name: '2 mois', price: '7 000 FCFA', duration: '60 jours', note: 'Pour garder le rythme de vos chantiers' },
-    { id: '6-mois', name: '6 mois', price: '35 000 FCFA', duration: '180 jours', note: 'Pour une utilisation sur la durée' }
+    { id: '6-mois', name: '6 mois', price: '25 000 FCFA', duration: '180 jours', note: 'Pour une utilisation sur la durée' }
   ];
 
   function pricing() {
