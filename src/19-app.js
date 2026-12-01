@@ -7,6 +7,7 @@
   'use strict';
   const h = B.escape;
   const ui = function () { return B.ui; };
+  B.authReady = false;
 
   /* --------------------------------- Réseau ------------------------------- */
   B.network = {
@@ -143,6 +144,13 @@
         return;
       }
 
+      /* Ne pas rediriger vers la connexion avant d'avoir restauré la session
+         Supabase enregistrée sur cet appareil. Cela évite le faux déconnecté
+         lors d'un accès direct ou après un rechargement de la page. */
+      if (!route.public && !loggedIn && B.authReady === false) {
+        app.innerHTML = '<div class="auth-layout"><div class="card card-pad-lg center"><div class="spinner" aria-hidden="true"></div><h2 class="mt-12">Restauration de votre session…</h2><p class="muted small mt-8">Veuillez patienter quelques instants.</p></div></div>';
+        return;
+      }
       /* Protection des routes (#169) */
       if (!route.public && !loggedIn) {
         ui().toast('Connectez-vous pour accéder à votre espace.', 'info');
@@ -541,31 +549,51 @@
     B.bus.on('session:login', function () { B.router.refresh(); });
     window.addEventListener('hashchange', function () { router.render(); });
 
-    /* Afficher immédiatement l'interface avec la session et le cache locaux.
-       La restauration/hydratation distante ne doit jamais bloquer le premier rendu. */
+    /* Les pages publiques s'affichent immédiatement. Pour une URL privée,
+       le routeur attend la restauration du jeton Supabase avant de décider
+       si l'utilisateur doit se connecter. */
     router.render();
     try { if (B.session.isLoggedIn()) B.budgetWatch.scanAll(); } catch (e) { /* non bloquant */ }
 
     if (B.DataRepository.remote && B.DataRepository.remote.ready) {
       B.DataRepository.remote.onAuthStateChange(function (event) {
-        if (event === 'SIGNED_OUT') { B.session.logout(); }
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        if (event === 'SIGNED_OUT') {
+          B.session.logout();
+          B.authReady = true;
+        }
+        /* TOKEN_REFRESHED renouvelle le jeton, pas les données métier :
+           ne pas recharger tout le tableau de bord à chaque renouvellement. */
+        if (event === 'SIGNED_IN') {
           setTimeout(function () {
             B.DataRepository.hydrate().then(function (result) {
-              if (result && result.user) B.router.refresh();
+              if (result && result.user) {
+                B.router.refresh();
+                try { B.budgetWatch.scanAll(); } catch (e) { /* non bloquant */ }
+              }
             }).catch(function (e) { B.bus.emit('sync:error', e); });
           }, 0);
         }
       });
 
-      /* Chargement distant en arrière-plan : l'écran reste utilisable même si
-         Supabase répond lentement ou si le réseau est momentanément indisponible. */
-      B.DataRepository.hydrate().then(function (result) {
-        if (result && result.user) {
-          B.router.refresh();
-          try { B.budgetWatch.scanAll(); } catch (e) { /* non bloquant */ }
+      try {
+        const restored = await B.DataRepository.bootstrapSession();
+        B.authReady = true;
+        /* Si le navigateur avait déjà une session, le compte est maintenant
+           restauré depuis Supabase avant toute redirection vers /login. */
+        router.render();
+        if (restored && restored.user) {
+          B.DataRepository.hydrate().then(function (result) {
+            if (result && result.user) {
+              B.router.refresh();
+              try { B.budgetWatch.scanAll(); } catch (e) { /* non bloquant */ }
+            }
+          }).catch(function (e) { B.bus.emit('sync:error', e); });
         }
-      }).catch(function (e) { B.bus.emit('sync:error', e); });
+      } catch (e) {
+        B.authReady = true;
+        B.bus.emit('sync:error', e);
+        router.render();
+      }
 
       if (new URLSearchParams(location.search).get('auth') === 'google' && B.session.isLoggedIn()) {
         B.DataRepository.remote.getUser().then(function (authUser) {
@@ -577,6 +605,9 @@
           location.hash = destination;
         }).catch(function () { location.hash = '/dashboard'; });
       }
+    } else {
+      B.authReady = true;
+      router.render();
     }
 
     if (!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) setTimeout(pwa.showIosHint, 2500);

@@ -35,8 +35,16 @@
     loggedAt: function () { const s = repo().session.get(); return s && s.logged_in_at; },
     login: function (user, remember) {
       if (!user) return null;
-      repo().session.set({ user_id: user.id, business_id: user.business_id, logged_in_at: new Date().toISOString(), remember: remember !== false });
-      B.bus.emit('session:login', user);
+      const previous = repo().session.get();
+      const sameUser = !!(previous && previous.user_id === user.id);
+      repo().session.set({
+        user_id: user.id,
+        business_id: user.business_id,
+        logged_in_at: sameUser && previous.logged_in_at ? previous.logged_in_at : new Date().toISOString(),
+        remember: remember !== false
+      });
+      /* Une réhydratation du même compte ne doit pas faire recharger l'écran. */
+      if (!sameUser) B.bus.emit('session:login', user);
       return user;
     },
     logout: function () { repo().session.clear(); B.bus.emit('session:logout'); },
