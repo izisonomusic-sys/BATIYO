@@ -95,11 +95,6 @@
       { label: 'Télécharger le PDF', icon: 'download', onClick: function () { B.pdf.openPreview(B.pdf.quoteHTML(q), { filename: q.number, documentType: 'quote', documentId: q.id }); } },
       { label: 'Partager', icon: 'share', onClick: function () { B.components.shareDialog('quote', q); } },
       {
-        label: 'Convertir en facture', icon: 'invoice', hint: 'Crée une facture à partir de ce devis',
-        hidden: q.status === 'converti' || q.status === 'refuse',
-        onClick: function () { convertQuote(q); }
-      },
-      {
         label: 'Créer le chantier', icon: 'hardhat', hidden: !!q.project_id || q.status === 'brouillon',
         onClick: function () { createProjectFromQuote(q); }
       },
