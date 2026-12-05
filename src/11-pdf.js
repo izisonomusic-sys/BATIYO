@@ -262,22 +262,29 @@
   /* --------------------- Ouverture / impression / export ------------------ */
   async function openPreview(html, opts) {
     const o = opts || {};
-    if (o.documentType && o.documentId && B.entitlementService) {
-      const allowed = await B.entitlementService.requireDocumentExport(o.documentType, { id: o.documentId });
-      if (!allowed) return { ok: false, reason: 'subscription_required' };
-    }
-    /* 1) Fenêtre dédiée : impression et « Enregistrer en PDF » disponibles */
+    /* Ouvrir la fenêtre pendant le geste utilisateur : après un await, les
+       navigateurs mobiles bloquent souvent les fenêtres comme popups. */
     let win = null;
     try { win = window.open('', '_blank'); } catch (e) { win = null; }
+    if (o.documentType && o.documentId && B.entitlementService) {
+      const allowed = await B.entitlementService.requireDocumentExport(o.documentType, { id: o.documentId });
+      if (!allowed) {
+        if (win && !win.closed) win.close();
+        return { ok: false, reason: 'subscription_required' };
+      }
+    }
+    /* Aperçu autonome : le bouton Imprimer / Enregistrer en PDF fonctionne
+       sans connexion, puisque le HTML et les données sont déjà sur l'appareil. */
     if (win && win.document) {
       win.document.open();
       win.document.write(html);
       win.document.close();
       return { ok: true, mode: 'window' };
     }
-    /* 2) Repli : téléchargement du document imprimable (fonctionne hors ligne) */
+    /* Repli hors ligne si les popups sont bloquées : garder un fichier lisible
+       localement, que l'utilisateur peut ouvrir puis imprimer en PDF. */
     const ok = B.download((o.filename || 'batiyo-document') + '.html', html, 'text/html;charset=utf-8');
-    return { ok: ok, mode: 'download' };
+    return { ok: ok, mode: 'download_html' };
   }
 
   /* Partage : message + lien WhatsApp (#41, #214) — aucune API WhatsApp */

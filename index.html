@@ -135,8 +135,11 @@
          elles étaient auparavant ignorées et produisaient seulement un écran générique. */
       if (event && event.target && event.target !== window) {
         var resource = event.target;
-        var source = resource.src || resource.href || 'ressource inconnue';
-        showError('Impossible de charger une ressource : ' + source);
+        var source = resource.src || resource.href || '';
+        /* Les dépendances distantes (polices, analytics, SDK optionnel) peuvent
+           être indisponibles hors ligne : elles ne doivent pas bloquer BATIYO. */
+        if (source && /^https?:\/\//i.test(source)) return;
+        showError('Impossible de charger une ressource locale : ' + (source || 'ressource inconnue'));
         return;
       }
       var err = event && event.error; var detail = (event && event.message) || (err && err.message) || 'Erreur JavaScript inconnue'; var where = event && event.filename ? ' | fichier: ' + event.filename.split('/').pop() + ' | ligne: ' + event.lineno + ' | colonne: ' + event.colno : ''; var stack = err && err.stack ? ' | pile: ' + String(err.stack).slice(0, 900) : ''; showError('Diagnostic : ' + detail + where + stack);

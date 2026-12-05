@@ -575,6 +575,20 @@
       const user = (await ensure().auth.getUser()).data.user;
       if (!user) return { ok: false, error: 'Utilisateur non authentifié.' };
 
+      /* Si des changements ont été saisis hors connexion, les pousser avant
+         toute réhydratation distante. Sinon un ancien état serveur pourrait
+         écraser des devis/factures créés ou modifiés localement. */
+      if (local().pendingCount && local().pendingCount() > 0) {
+        try {
+          await syncBusiness(db, businessId);
+        } catch (syncError) {
+          db.meta = db.meta || {};
+          db.meta.sync_error = syncError && syncError.message ? syncError.message : String(syncError);
+          local().importDB(db);
+          return { ok: false, offlinePending: true, error: 'Les modifications locales sont conservées. La synchronisation sera réessayée.' };
+        }
+      }
+
       const tableNames = [
         'businesses','profiles','settings','professions','catalog_categories',
         'expense_categories','units','catalog_items','clients','projects',
