@@ -246,20 +246,37 @@
         const table = type === 'quote' ? 'quotes' : 'invoices';
         const businessId = B.session.businessId();
         const rows = (B.DataRepository.local.table(table) || [])
-          .filter(function (row) { return row.business_id === businessId; })
+          .filter(function (row) { return row.business_id === businessId && !row.deleted_at; })
           .sort(function (a, b) {
             return String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id));
           });
         const rank = rows.findIndex(function (row) { return row.id === documentId; }) + 1;
         if (rank > 0 && rank <= 10) return { allowed: true, reason: 'offline_free_quota', document_rank: rank, limit: 10 };
-        return { allowed: false, reason: 'offline', message: 'Connectez-vous à Internet pour vérifier votre quota ou votre abonnement avant le téléchargement ou le partage.' };
+        const meta = B.DataRepository.local.load().meta || {};
+        const cached = meta.offline_entitlement;
+        if (cached && cached.business_id === businessId && cached.valid_until && Date.parse(cached.valid_until) >= Date.now()) {
+          return { allowed: true, reason: 'offline_cached_subscription', subscription_active: true, plan: cached.plan || 'pro', grace_until: cached.valid_until };
+        }
+        return { allowed: false, reason: 'offline', message: 'Ce document dépasse les 10 exports gratuits. Connectez-vous pour vérifier votre abonnement ou souscrivez à BATIYO Pro.' };
       }
       if (!B.DataRepository.remote || !B.DataRepository.remote.ready) return offlineFreeCheck();
       try {
         if (B.DataRepository.syncNow) await B.DataRepository.syncNow();
         const res = await B.DataRepository.remote.rpc('can_export_document', { p_document_type: type, p_document_id: documentId });
         if (res.error) throw res.error;
-        return res.data || { allowed: false, reason: 'unknown' };
+        const result = res.data || { allowed: false, reason: 'unknown' };
+        if (result.subscription_active && result.grace_until) {
+          const db = B.DataRepository.local.load();
+          db.meta = db.meta || {};
+          db.meta.offline_entitlement = {
+            business_id: B.session.businessId(),
+            plan: result.plan || 'pro',
+            valid_until: result.grace_until,
+            checked_at: new Date().toISOString()
+          };
+          B.DataRepository.local.importDB(db);
+        }
+        return result;
       } catch (e) {
         return offlineFreeCheck();
       }
