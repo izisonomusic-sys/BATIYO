@@ -194,7 +194,7 @@
             <h2>Prêt à mieux gérer votre activité ?</h2>
             <p>Créez votre premier devis avec BATIYO et commencez à mieux suivre vos chantiers, vos dépenses et votre rentabilité.</p>
             <a class="btn btn-lg" href="#/register">Commencer gratuitement</a>
-            <div class="small" style="margin-top:14px;color:rgba(255,255,255,.75)">Les abonnements Pro peuvent être réglés via Monerails en priorité et PayDunya SoftPay en secours, selon les pays et opérateurs activés.</div>
+            <div class="small" style="margin-top:14px;color:rgba(255,255,255,.75)">Les abonnements Pro peuvent être réglés par Mobile Money, selon le pays et l’opérateur disponibles.</div>
           </div>
         </div>
       </section>
@@ -699,11 +699,11 @@
       '<div class="divider"></div><div class="row-between"><span class="muted small">Abonnement</span><strong>' + h(selected.name) + '</strong></div>' +
       '<div class="row-between mt-8"><span class="muted small">Montant à payer</span><strong>' + h(selected.price) + '</strong></div>' +
       '<p class="tiny muted mt-12">Montant affiché en FCFA (XOF). Les moyens proposés dépendent du pays et de l’activation de votre compte marchand.</p></section>' +
-      '<section class="card card-pad-lg"><h2>Vos coordonnées</h2><p class="muted small mt-8">Monerails est utilisé en priorité. Si le service ou l’opérateur n’est pas disponible avant la création du paiement, PayDunya SoftPay prend automatiquement le relais. Selon l’opérateur, confirmez sur votre téléphone ou dans son application.</p>' +
+      '<section class="card card-pad-lg"><h2>Vos coordonnées</h2><p class="muted small mt-8">Le paiement est traité de manière sécurisée. Selon votre opérateur, confirmez l’opération sur votre téléphone ou dans son application.</p>' +
       '<form id="subscriptionForm" class="form-grid mt-16" novalidate>' +
       '<div class="field"><label for="subscriberName">Nom et prénom</label><input class="input" id="subscriberName" name="name" type="text" autocomplete="name" placeholder="Ex. : Kossi Amégan" required></div>' +
       '<div class="field"><label for="subscriberEmail">Adresse e-mail</label><input class="input" id="subscriberEmail" name="email" type="email" autocomplete="email" placeholder="vous@exemple.com" required></div>' +
-      '<div class="field"><label for="subscriberCountry">Pays</label><select class="input" id="subscriberCountry" name="country" required>' + countryOptions + '</select><span class="hint">Les opérateurs disponibles dépendent du pays et de l’activation de chaque prestataire.</span></div>' +
+      '<div class="field"><label for="subscriberCountry">Pays</label><select class="input" id="subscriberCountry" name="country" required>' + countryOptions + '</select><span class="hint">Les moyens de paiement disponibles dépendent du pays et de l’opérateur.</span></div>' +
       '<div class="field"><label for="subscriberOperator">Moyen de paiement</label><select class="input" id="subscriberOperator" name="operator" required></select></div>' +
       '<div class="field"><label for="subscriberPhone">Numéro de téléphone</label><input class="input" id="subscriberPhone" name="phone" type="tel" autocomplete="tel" placeholder="+228 90 12 34 56" required><span class="hint" id="subscriberPhoneHint">Avec l’indicatif du pays sélectionné.</span></div>' +
       '<div class="field" id="subscriberAddressField"><label for="subscriberAddress">Ville / adresse (si demandé par l’opérateur)</label><input class="input" id="subscriberAddress" name="address" type="text" autocomplete="street-address" placeholder="Ex. : Lomé"></div>' +
@@ -807,9 +807,7 @@
         feedback.className = data.fallback ? 'banner banner-warn' : 'banner banner-info';
         feedback.textContent = data.message || 'Demande envoyée. Suivez les instructions de votre opérateur.';
         if (data.provider) {
-          const providerLine = B.el('<p class="tiny muted mt-8"></p>');
-          providerLine.textContent = data.provider === 'monerails' ? 'Prestataire : Monerails' : 'Prestataire : PayDunya SoftPay (secours)';
-          form.insertBefore(providerLine, feedback.nextSibling);
+          // Le nom du prestataire reste interne : il n'est pas affiché au client.
         }
         if (data.action_url) {
           const action = B.el('<a class="btn btn-primary btn-block mt-12" target="_blank" rel="noopener noreferrer">Continuer si votre opérateur le demande</a>');
@@ -886,7 +884,7 @@
     terms: {
       title: 'Conditions d’utilisation',
       sections: [
-        ['Objet du service', 'BATIYO est un outil de gestion destiné aux artisans et petites entreprises : création de devis et factures, suivi des chantiers, des dépenses et de la rentabilité. Les paiements d’abonnement sont traités par Monerails en priorité et PayDunya via SoftPay en secours, selon les pays et opérateurs activés. BATIYO ne fournit pas de portefeuille électronique ni de service de transfert d’argent. BATIYO ne remplace pas un conseil comptable, fiscal ou juridique.'],
+        ['Objet du service', 'BATIYO est un outil de gestion destiné aux artisans et petites entreprises : création de devis et factures, suivi des chantiers, des dépenses et de la rentabilité. Les paiements d’abonnement sont traités par un prestataire de paiement sécurisé, selon les pays et opérateurs disponibles. BATIYO ne fournit pas de portefeuille électronique ni de service de transfert d’argent. BATIYO ne remplace pas un conseil comptable, fiscal ou juridique.'],
         ['Compte utilisateur', 'Vous êtes responsable de l’exactitude des informations saisies et de la confidentialité de votre mot de passe. Chaque compte correspond à une entreprise et les données sont isolées entre entreprises.'],
         ['Documents générés', 'Les devis, factures et rapports générés reflètent les données que vous avez enregistrées. Vous restez responsable de leur conformité commerciale et fiscale.'],
         ['Métier et catalogue', 'Le métier choisi détermine le catalogue proposé. Les prix sont des valeurs indicatives que vous pouvez modifier librement ; les anciens documents conservent leurs propres prix.'],
@@ -912,7 +910,7 @@
         ['Contact', 'Contact : à renseigner avant la mise en service commerciale.'],
         ['Hébergement', 'Les données sont conservées dans l’espace BATIYO de l’utilisateur via Supabase et mises en cache localement pour permettre l’utilisation hors connexion.'],
         ['Propriété', 'Les marques, textes et éléments graphiques de BATIYO sont protégés. Les données saisies par l’utilisateur lui appartiennent.'],
-        ['Fonctions non disponibles', 'Les abonnements BATIYO Pro peuvent être réglés via Monerails en priorité et PayDunya SoftPay en secours, dans les pays et pour les opérateurs activés. Le paiement reste soumis à l’activation des comptes marchands et à la disponibilité de chaque opérateur. BATIYO ne fournit pas de portefeuille électronique ni de transfert d’argent.']
+        ['Fonctions non disponibles', 'Les abonnements BATIYO Pro peuvent être réglés par Mobile Money, selon les pays et opérateurs disponibles. Le paiement reste soumis à l’activation des comptes marchands et à la disponibilité de chaque opérateur. BATIYO ne fournit pas de portefeuille électronique ni de transfert d’argent.']
       ]
     }
   };
