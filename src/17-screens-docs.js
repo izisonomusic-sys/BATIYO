@@ -346,7 +346,9 @@
           const row = B.el('<button class="list-item"></button>');
           row.innerHTML = '<div class="avatar">' + ui().icon('box', 17) + '</div><div class="body"><div class="t1">' + h(item.name) + '</div></div><div class="end">' + ui().icon('plus', 17) + '</div>';
           row.addEventListener('click', function () {
-            state.doc.lines.push({ id: B.uid('li'), catalog_item_id: item.id, description: item.name, quantity: 1, unit: item.unit || 'unite', unit_price: 0 });
+            const lineId = B.uid('li');
+            state.doc.lines.unshift({ id: lineId, catalog_item_id: item.id, description: item.name, quantity: 1, unit: item.unit || 'unite', unit_price: 0 });
+            quoteEditor.state.focusLineId = lineId;
             markDirty();
             B.router.refresh();
           });
@@ -364,7 +366,9 @@
         add.addEventListener('click', function () {
           const v = ui().formValues(form);
           if (!String(v.description || '').trim()) { ui().showErrors(form, { description: 'Indiquez une désignation.' }); return; }
-          state.doc.lines.push({ id: B.uid('li'), catalog_item_id: null, description: v.description.trim(), quantity: 1, unit: 'unite', unit_price: 0 });
+          const lineId = B.uid('li');
+          state.doc.lines.unshift({ id: lineId, catalog_item_id: null, description: v.description.trim(), quantity: 1, unit: 'unite', unit_price: 0 });
+          quoteEditor.state.focusLineId = lineId;
           modal.close();
           markDirty();
           B.router.refresh();
@@ -382,12 +386,14 @@
           selectedList.appendChild(ui().emptyState({ icon: 'shopping-cart', title: 'Votre devis est vide', text: 'Ajoutez un matériel ou une prestation ci-dessus.' }));
         }
         state.doc.lines.forEach(function (line, index) {
-          const row = B.el('<div class="card" style="padding:14px"></div>');
-          row.innerHTML = '<div class="row-between"><div class="strong">' + h(line.description) + '</div><button class="iconbtn" data-remove aria-label="Retirer">' + ui().icon('trash', 17) + '</button></div><div class="grid grid-2 mt-12" style="gap:10px"><div class="field"><label>Quantité</label><input class="input" data-qty type="number" min="0.01" step="0.01" inputmode="decimal" value="' + (line.quantity || 1) + '"></div><div class="field"><label>Prix unitaire (FCFA)</label><input class="input money-input" data-price inputmode="numeric" value="' + (line.unit_price ? B.num(line.unit_price) : '') + '" data-raw="' + (line.unit_price || 0) + '"></div></div><div class="row-between mt-8"><span class="tiny muted">Montant de la ligne</span><strong data-line-total>' + B.money(B.calc.calculateLineTotal(line)) + '</strong></div>';
+          const row = B.el('<div class="card" data-line-id="' + h(line.id) + '" style="padding:14px"></div>');
+          row.innerHTML = '<div class="row-between"><div class="strong">' + h(line.description) + '</div><button class="iconbtn" data-remove aria-label="Retirer">' + ui().icon('trash', 17) + '</button></div><div class="field mt-12"><label>Unité</label><input class="input" data-unit type="text" value="' + h(line.unit || 'unite') + '" placeholder="Ex. : sac, m³, heure"></div><div class="grid grid-2 mt-12" style="gap:10px"><div class="field"><label>Quantité</label><input class="input" data-qty type="number" min="0.01" step="0.01" inputmode="decimal" value="' + (line.quantity || 1) + '"></div><div class="field"><label>Prix unitaire (FCFA)</label><input class="input money-input" data-price inputmode="numeric" value="' + (line.unit_price ? B.num(line.unit_price) : '') + '" data-raw="' + (line.unit_price || 0) + '"></div></div><div class="row-between mt-8"><span class="tiny muted">Montant de la ligne</span><strong data-line-total>' + B.money(B.calc.calculateLineTotal(line)) + '</strong></div>';
+          const unit = B.$('[data-unit]', row);
           const qty = B.$('[data-qty]', row);
           const price = B.$('[data-price]', row);
           ui().bindMoneyInputs(row);
           function syncLine() {
+            line.unit = String(unit.value || '').trim() || 'unite';
             line.quantity = B.parseNumber(qty.value);
             line.unit_price = ui().moneyValue(price);
             line.total = B.calc.calculateLineTotal(line);
@@ -395,6 +401,7 @@
             markDirty();
             recalc();
           }
+          unit.addEventListener('input', syncLine);
           qty.addEventListener('input', syncLine);
           price.addEventListener('input', syncLine);
           B.$('[data-remove]', row).addEventListener('click', function () {
@@ -406,6 +413,18 @@
         });
       }
       paintSelected();
+      if (quoteEditor.state.focusLineId) {
+        const focusLineId = quoteEditor.state.focusLineId;
+        quoteEditor.state.focusLineId = null;
+        setTimeout(function () {
+          const target = Array.prototype.slice.call(selectedList.querySelectorAll('[data-line-id]')).find(function (node) {
+            return node.getAttribute('data-line-id') === focusLineId;
+          });
+          if (target && typeof target.scrollIntoView === 'function') {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 80);
+      }
       body.appendChild(card);
       body.appendChild(selected);
       const totals = B.el('<div class="card"></div>');
