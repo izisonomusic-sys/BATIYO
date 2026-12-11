@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BATIYO — Gestion des artisans en Afrique de l’Ouest</title>
 <meta name="description" content="BATIYO aide les artisans à créer des devis, suivre leurs dépenses et gérer leurs chantiers. Devis, dépenses et bénéfices. Simplement.">
-<meta name="theme-color" content="#0F766E">
+<meta name="theme-color" content="#102B63">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="BATIYO">
@@ -14,22 +14,19 @@
 <meta property="og:description" content="Créez vos devis et factures, suivez vos dépenses et connaissez la rentabilité de vos chantiers depuis votre téléphone.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr">
-
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<!-- Inter est utilisé s'il est disponible ; sinon le système prend le relais (l'app reste lisible hors connexion) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="src/styles.css">
-
-<!-- Thème initial : évite le clignotement blanc avant le rendu de l'application -->
 <style>
-  #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #F8FAFC; z-index: 200; }
+  #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #FFFFFF; z-index: 200; }
   #boot .b { text-align: center; color: #64748B; font-size: 14px; }
-  #boot .mark { width: 56px; height: 56px; border-radius: 18px; background: #0F766E; margin: 0 auto 14px; display: grid; place-items: center; }
+  #boot .mark { width: 104px; height: 104px; border-radius: 24px; background: #FFFFFF; margin: 0 auto 14px; display: grid; place-items: center; overflow: hidden; }
+  #boot .mark img { width: 100%; height: 100%; object-fit: contain; }
   #boot .bar { width: 132px; height: 5px; border-radius: 999px; background: #E2E8F0; margin: 14px auto 0; overflow: hidden; }
-  #boot .bar i { display: block; width: 40%; height: 100%; background: #0F766E; border-radius: 999px; animation: load 1.1s ease-in-out infinite; }
+  #boot .bar i { display: block; width: 40%; height: 100%; background: #F47A16; border-radius: 999px; animation: load 1.1s ease-in-out infinite; }
   @keyframes load { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
 </style>
 <script src="https://zenit-unv7.onrender.com/sdk/v1.js" data-key="zn_pub_HaHdS8eHD78HRgEPMDpA-fLMIjCP863dhpK1QPP5GnA" defer></script>
@@ -37,44 +34,26 @@
 <body>
 <div id="boot">
   <div class="b">
-    <div class="mark">
-      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M7 23V13l9-6 9 6v10" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M12 23v-6h8v6" stroke="#F59E0B" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      </svg>
-    </div>
-    <div><strong style="color:#0F172A">BATIYO</strong></div>
+    <div class="mark"><img src="icon.svg" alt="BATIYO"></div>
+    <div><strong style="color:#102B63">BATIYO</strong></div>
     <div>L'assistant intelligent des artisans</div>
     <div class="bar"><i></i></div>
   </div>
 </div>
-
 <div id="app" aria-live="polite"></div>
-
-<!-- Application modulaire : l'ordre de chargement est indiqué par le préfixe des fichiers -->
-<!-- Compatibilité navigateurs mobiles : certaines versions Android/WebView
-     ne proposent pas encore forEach sur NodeList/HTMLCollection ni allSettled. -->
 <script>
 (function () {
-  if (typeof NodeList !== 'undefined' && !NodeList.prototype.forEach) {
-    NodeList.prototype.forEach = Array.prototype.forEach;
-  }
-  if (typeof HTMLCollection !== 'undefined' && !HTMLCollection.prototype.forEach) {
-    HTMLCollection.prototype.forEach = Array.prototype.forEach;
-  }
+  if (typeof NodeList !== 'undefined' && !NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;
+  if (typeof HTMLCollection !== 'undefined' && !HTMLCollection.prototype.forEach) HTMLCollection.prototype.forEach = Array.prototype.forEach;
   if (typeof Promise !== 'undefined' && !Promise.allSettled) {
     Promise.allSettled = function (items) {
       return Promise.all(Array.prototype.slice.call(items).map(function (item) {
-        return Promise.resolve(item).then(
-          function (value) { return { status: 'fulfilled', value: value }; },
-          function (reason) { return { status: 'rejected', reason: reason }; }
-        );
+        return Promise.resolve(item).then(function (value) { return { status: 'fulfilled', value: value }; }, function (reason) { return { status: 'rejected', reason: reason }; });
       }));
     };
   }
 })();
 </script>
-
 <script src="src/01-config.js"></script>
 <script src="src/02-professions.js"></script>
 <script src="src/03-utils.js"></script>
@@ -97,60 +76,36 @@
 <script src="src/19-app.js?v=20261201-4"></script>
 <script src="src/21-zenit.js?v=20261126-zenit-server-sync"></script>
 <script>
-  /* Le démarrage ne doit jamais transformer une exception JavaScript en page blanche. */
-  (function () {
-    var attempts = 0;
-    function showError(message) {
-      var host = document.getElementById('boot') || document.getElementById('app');
-      if (!host) return;
-      host.innerHTML = '<div class="b" style="max-width:360px;padding:24px;margin:auto;text-align:center;color:#64748B;font-size:14px">' +
-        '<strong style="color:#0F172A">BATIYO n’a pas pu démarrer</strong>' +
-        '<div data-startup-error style="margin-top:10px"></div>' +
-        '<button type="button" onclick="window.location.reload()" style="margin-top:18px;padding:11px 18px;border:0;border-radius:10px;background:#0F766E;color:#fff;font-weight:700">Réessayer</button></div>';
-      var detail = host.querySelector('[data-startup-error]');
-      if (detail) detail.textContent = message || 'Une erreur a empêché le chargement. Rechargez la page pour réessayer.';
-      if (host.id === 'app') {
-        host.style.minHeight = '100vh';
-        host.style.display = 'grid';
-        host.style.placeItems = 'center';
-        host.style.background = '#F8FAFC';
-      }
+(function () {
+  var attempts = 0;
+  function showError(message) {
+    var host = document.getElementById('boot') || document.getElementById('app');
+    if (!host) return;
+    host.innerHTML = '<div class="b" style="max-width:360px;padding:24px;margin:auto;text-align:center;color:#64748B;font-size:14px"><strong style="color:#102B63">BATIYO n’a pas pu démarrer</strong><div data-startup-error style="margin-top:10px"></div><button type="button" onclick="window.location.reload()" style="margin-top:18px;padding:11px 18px;border:0;border-radius:10px;background:#102B63;color:#fff;font-weight:700">Réessayer</button></div>';
+    var detail = host.querySelector('[data-startup-error]');
+    if (detail) detail.textContent = message || 'Une erreur a empêché le chargement. Rechargez la page pour réessayer.';
+    if (host.id === 'app') { host.style.minHeight = '100vh'; host.style.display = 'grid'; host.style.placeItems = 'center'; host.style.background = '#FFFFFF'; }
+  }
+  function check() {
+    var app = document.getElementById('app');
+    if (window.BATIYO && window.BATIYO.router && app && app.firstChild) { var boot = document.getElementById('boot'); if (boot) boot.remove(); return; }
+    attempts += 1;
+    if (attempts >= 120) { showError('Le démarrage prend trop de temps ou aucune page n’a pu être affichée. Vérifiez Internet puis réessayez.'); return; }
+    setTimeout(check, 100);
+  }
+  window.addEventListener('error', function (event) {
+    if (event && event.target && event.target !== window) {
+      var resource = event.target; var source = resource.src || resource.href || '';
+      if (source && /^https?:\/\//i.test(source)) return;
+      showError('Impossible de charger une ressource locale : ' + (source || 'ressource inconnue')); return;
     }
-    function check() {
-      var app = document.getElementById('app');
-      if (window.BATIYO && window.BATIYO.router && app && app.firstChild) {
-        var boot = document.getElementById('boot');
-        if (boot) boot.remove();
-        return;
-      }
-      attempts += 1;
-      if (attempts >= 120) {
-        showError('Le démarrage prend trop de temps ou aucune page n’a pu être affichée. Vérifiez Internet puis réessayez.');
-        return;
-      }
-      setTimeout(check, 100);
-    }
-    window.addEventListener('error', function (event) {
-      /* Les erreurs de chargement des scripts/styles doivent aussi être visibles :
-         elles étaient auparavant ignorées et produisaient seulement un écran générique. */
-      if (event && event.target && event.target !== window) {
-        var resource = event.target;
-        var source = resource.src || resource.href || '';
-        /* Les dépendances distantes (polices, analytics, SDK optionnel) peuvent
-           être indisponibles hors ligne : elles ne doivent pas bloquer BATIYO. */
-        if (source && /^https?:\/\//i.test(source)) return;
-        showError('Impossible de charger une ressource locale : ' + (source || 'ressource inconnue'));
-        return;
-      }
-      var err = event && event.error; var detail = (event && event.message) || (err && err.message) || 'Erreur JavaScript inconnue'; var where = event && event.filename ? ' | fichier: ' + event.filename.split('/').pop() + ' | ligne: ' + event.lineno + ' | colonne: ' + event.colno : ''; var stack = err && err.stack ? ' | pile: ' + String(err.stack).slice(0, 900) : ''; showError('Diagnostic : ' + detail + where + stack);
-    }, true);
-    window.addEventListener('unhandledrejection', function (event) {
-      var reason = event && event.reason;
-      var detail = reason && reason.message ? reason.message : String(reason || '');
-      var stack = reason && reason.stack ? ' | pile: ' + String(reason.stack).slice(0, 900) : ''; showError(detail ? 'Erreur de démarrage : ' + detail + stack : 'Une opération de démarrage a échoué. Rechargez la page pour réessayer.');
-    });
-    check();
-  })();
+    var err = event && event.error; var detail = (event && event.message) || (err && err.message) || 'Erreur JavaScript inconnue'; var where = event && event.filename ? ' | fichier: ' + event.filename.split('/').pop() + ' | ligne: ' + event.lineno + ' | colonne: ' + event.colno : ''; var stack = err && err.stack ? ' | pile: ' + String(err.stack).slice(0, 900) : ''; showError('Diagnostic : ' + detail + where + stack);
+  }, true);
+  window.addEventListener('unhandledrejection', function (event) {
+    var reason = event && event.reason; var detail = reason && reason.message ? reason.message : String(reason || ''); var stack = reason && reason.stack ? ' | pile: ' + String(reason.stack).slice(0, 900) : ''; showError(detail ? 'Erreur de démarrage : ' + detail + stack : 'Une opération de démarrage a échoué. Rechargez la page pour réessayer.');
+  });
+  check();
+})();
 </script>
 </body>
 </html>
