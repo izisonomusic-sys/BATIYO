@@ -1,5 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="BATIYO">
-  <rect width="512" height="512" rx="112" fill="#0F766E"/>
-  <path d="M112 368V208l144-96 144 96v160" fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M192 368v-96h128v96" fill="none" stroke="#F59E0B" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BATIYO">
+<rect width="512" height="512" rx="92" fill="#fff"/>
+<path d="M55 258 250 100l207 158" fill="none" stroke="#102B63" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M190 214h120v82H190z" fill="#F47A16" rx="8"/>
+<path d="M250 100 55 258" fill="none" stroke="#F47A16" stroke-width="12" stroke-linecap="round"/>
+<path d="M355 84c27-14 60-5 76 19l-30 16-42-35z" fill="#102B63"/>
+<path d="m384 117-37 65 31 17 39-67z" fill="#102B63"/>
+<text x="256" y="385" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="100" font-weight="900" letter-spacing="-7" fill="#102B63">BATI<tspan fill="#F47A16">YO</tspan></text>
+<path d="M86 414h340" stroke="#F47A16" stroke-width="10" stroke-linecap="round"/>
 </svg>
