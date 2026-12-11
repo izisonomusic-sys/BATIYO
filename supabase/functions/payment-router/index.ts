@@ -63,6 +63,7 @@ Deno.serve(async(req:Request)=>{
   const [f1,f2,f3]=op.fields;
   const payload:Record<string,string>={[f1]:name,[f2]:email,[f3]:phone,payment_token:token};
   if(operator==="mtn-benin")payload.mtn_benin_wallet_provider="MTNBENIN";
+  if(operator==="moov-burkina"){payload.moov_burkina_faso_payment_token=token;delete payload.payment_token;}
   if(operator==="mtn-ci")payload.mtn_ci_wallet_provider="MTNCI";
   if(operator==="djamo-ci"||operator==="djamo-sn"){payload.code_country=country.toLowerCase();payload.djamo_payment_token=token;delete payload.payment_token;}
   if(operator==="wave-ci"){payload.wave_ci_payment_token=token;delete payload.payment_token;}
