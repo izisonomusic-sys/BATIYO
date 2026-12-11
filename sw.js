@@ -1,7 +1,6 @@
 /* BATIYO — Service worker PWA
-   Version réseau prioritaire : récupère les dernières modifications dès qu'Internet est disponible.
-   Le cache reste disponible comme secours hors connexion. */
-const CACHE = 'batiyo-v39';
+   Réseau prioritaire et cache de secours hors connexion. */
+const CACHE = 'batiyo-v40';
 const ASSETS = [
   './',
   './index.html',
@@ -29,66 +28,34 @@ const ASSETS = [
   './src/19-app.js',
   './src/21-zenit.js'
 ];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then((cache) => Promise.all(ASSETS.map((asset) =>
-        fetch(new Request(asset, { cache: 'reload' }))
-          .then((response) => {
-            if (response && response.ok) return cache.put(asset, response);
-          })
-          .catch(() => {})
-      )))
-      .then(() => self.skipWaiting())
-  );
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => Promise.all(ASSETS.map(asset =>
+    fetch(new Request(asset, { cache: 'reload' })).then(response => { if (response && response.ok) return cache.put(asset, response); }).catch(() => {})
+  ))).then(() => self.skipWaiting()));
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
-
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
-
   const url = new URL(request.url);
   const sameOrigin = url.origin === self.location.origin;
   const supabaseSdk = /(cdn\.jsdelivr\.net|unpkg\.com)$/.test(url.hostname) && /@supabase\/supabase-js/.test(url.pathname);
   if (!sameOrigin && !supabaseSdk) return;
-
-  // Réseau d'abord : les corrections publiées sont servies dès la prochaine requête.
-  // Si le réseau est indisponible, on utilise le cache pour garder l'application accessible.
-  event.respondWith(
-    fetch(request, { cache: 'no-cache' })
-      .then((response) => {
-        if (response && (response.ok || response.type === 'opaque')) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
-        }
-        return response;
-      })
-      .catch(() => caches.match(request).then((cached) => {
-        if (cached) return cached;
-        /* Les fichiers JS/CSS sont pré-mis en cache sans query string.
-           Une URL versionnée (?v=...) doit pouvoir retrouver cette copie. */
-        if (sameOrigin) {
-          const cleanUrl = new URL(url.href);
-          cleanUrl.search = '';
-          cleanUrl.hash = '';
-          return caches.match(cleanUrl.href).then((cleanCached) => {
-            if (cleanCached) return cleanCached;
-            if (request.mode === 'navigate' || url.pathname.endsWith('/')) {
-              return caches.match('./index.html');
-            }
-            return Response.error();
-          });
-        }
+  event.respondWith(fetch(request, { cache: 'no-cache' }).then(response => {
+    if (response && (response.ok || response.type === 'opaque')) { const copy = response.clone(); caches.open(CACHE).then(cache => cache.put(request, copy)).catch(() => {}); }
+    return response;
+  }).catch(() => caches.match(request).then(cached => {
+    if (cached) return cached;
+    if (sameOrigin) {
+      const cleanUrl = new URL(url.href); cleanUrl.search = ''; cleanUrl.hash = '';
+      return caches.match(cleanUrl.href).then(cleanCached => {
+        if (cleanCached) return cleanCached;
+        if (request.mode === 'navigate' || url.pathname.endsWith('/')) return caches.match('./index.html');
         return Response.error();
-      }))
-  );
+      });
+    }
+    return Response.error();
+  })));
 });
