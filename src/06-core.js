@@ -294,21 +294,13 @@
     },
     checkDocumentExport: async function (type, documentId) {
       function offlineFreeCheck() {
-        const table = type === 'quote' ? 'quotes' : 'invoices';
         const businessId = B.session.businessId();
-        const rows = (B.DataRepository.local.table(table) || [])
-          .filter(function (row) { return row.business_id === businessId && !row.deleted_at; })
-          .sort(function (a, b) {
-            return String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id));
-          });
-        const rank = rows.findIndex(function (row) { return row.id === documentId; }) + 1;
-        if (rank > 0 && rank <= 10) return { allowed: true, reason: 'offline_free_quota', document_rank: rank, limit: 10 };
         const meta = B.DataRepository.local.load().meta || {};
         const cached = meta.offline_entitlement;
         if (cached && cached.business_id === businessId && cached.valid_until && Date.parse(cached.valid_until) >= Date.now()) {
           return { allowed: true, reason: 'offline_cached_subscription', subscription_active: true, plan: cached.plan || 'pro', grace_until: cached.valid_until };
         }
-        return { allowed: false, reason: 'offline', message: 'Ce document dépasse les 10 exports gratuits. Connectez-vous pour vérifier votre abonnement ou souscrivez à BATIYO Pro.' };
+        return { allowed: false, reason: 'offline', message: 'La vérification de vos exports gratuits nécessite une connexion. Reconnectez-vous pour télécharger ou partager ce document.' };
       }
       if (!B.DataRepository.remote || !B.DataRepository.remote.ready) return offlineFreeCheck();
       try {
@@ -331,6 +323,18 @@
       } catch (e) {
         return offlineFreeCheck();
       }
+    },
+    recordDocumentExport: async function (type, documentId, channel) {
+      if (!B.DataRepository.remote || !B.DataRepository.remote.ready) return { ok: false, error: 'Une connexion Internet est nécessaire pour confirmer cet export.' };
+      try {
+        const res = await B.DataRepository.remote.rpc('record_document_export', {
+          p_document_type: type, p_document_id: documentId, p_channel: channel
+        });
+        if (res.error) throw res.error;
+        const result = res.data || {};
+        if (result.ok) B.bus.emit('quota:exported', { type: type, document_id: documentId, used: result.used, remaining: result.remaining });
+        return result;
+      } catch (e) { return { ok: false, error: e.message || 'Impossible de confirmer cet export.' }; }
     },
     requireDocumentExport: async function (type, doc) {
       const result = await B.entitlementService.checkDocumentExport(type, doc && doc.id);
