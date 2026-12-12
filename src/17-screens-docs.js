@@ -8,6 +8,7 @@
   const h = B.escape;
   const ui = function () { return B.ui; };
   const C = function () { return B.components; };
+  const isLaborLine = function (line) { return /^main[\s\u2010-\u2015-]*d['’](?:oe|œ)uvre\b/i.test(String(line && line.description || '').trim()); };
 
   /* =======================================================================
      DEVIS — LISTE (#24, #145)
@@ -347,7 +348,7 @@
           row.innerHTML = '<div class="avatar">' + ui().icon('box', 17) + '</div><div class="body"><div class="t1">' + h(item.name) + '</div></div><div class="end">' + ui().icon('plus', 17) + '</div>';
           row.addEventListener('click', function () {
             const lineId = B.uid('li');
-            state.doc.lines.unshift({ id: lineId, catalog_item_id: item.id, description: item.name, quantity: 1, unit: item.unit || 'unite', unit_price: 0 });
+            state.doc.lines.unshift({ id: lineId, catalog_item_id: item.id, description: item.name, quantity: 1, unit: isLaborLine({ description: item.name }) ? 'forfait' : (item.unit || 'unite'), unit_price: 0 });
             quoteEditor.state.focusLineId = lineId;
             markDirty();
             B.router.refresh();
@@ -367,7 +368,7 @@
           const v = ui().formValues(form);
           if (!String(v.description || '').trim()) { ui().showErrors(form, { description: 'Indiquez une désignation.' }); return; }
           const lineId = B.uid('li');
-          state.doc.lines.unshift({ id: lineId, catalog_item_id: null, description: v.description.trim(), quantity: 1, unit: 'unite', unit_price: 0 });
+          state.doc.lines.unshift({ id: lineId, catalog_item_id: null, description: v.description.trim(), quantity: 1, unit: isLaborLine({ description: v.description.trim() }) ? 'forfait' : 'unite', unit_price: 0 });
           quoteEditor.state.focusLineId = lineId;
           modal.close();
           markDirty();
@@ -387,22 +388,31 @@
         }
         state.doc.lines.forEach(function (line, index) {
           const row = B.el('<div class="card" data-line-id="' + h(line.id) + '" style="padding:14px"></div>');
-          row.innerHTML = '<div class="row-between"><div class="strong">' + h(line.description) + '</div><button class="iconbtn" data-remove aria-label="Retirer">' + ui().icon('trash', 17) + '</button></div><div class="field mt-12"><label>Unité</label><input class="input" data-unit type="text" value="' + h(line.unit || 'unite') + '" placeholder="Ex. : sac, m³, heure"></div><div class="grid grid-2 mt-12" style="gap:10px"><div class="field"><label>Quantité</label><input class="input" data-qty type="number" min="0.01" step="0.01" inputmode="decimal" value="' + (line.quantity || 1) + '"></div><div class="field"><label>Prix unitaire (FCFA)</label><input class="input money-input" data-price inputmode="numeric" value="' + (line.unit_price ? B.num(line.unit_price) : '') + '" data-raw="' + (line.unit_price || 0) + '"></div></div><div class="row-between mt-8"><span class="tiny muted">Montant de la ligne</span><strong data-line-total>' + B.money(B.calc.calculateLineTotal(line)) + '</strong></div>';
+          const laborLine = isLaborLine(line);
+          if (laborLine) { line.unit = 'forfait'; line.quantity = 1; line.total = B.calc.calculateLineTotal(line); }
+          row.innerHTML = '<div class="row-between"><div class="strong">' + h(line.description) + '</div><button class="iconbtn" data-remove aria-label="Retirer">' + ui().icon('trash', 17) + '</button></div>' +
+            (laborLine
+              ? '<div class="field mt-12"><label>Prix forfaitaire (FCFA)</label><input class="input money-input" data-price inputmode="numeric" value="' + (line.unit_price ? B.num(line.unit_price) : '') + '" data-raw="' + (line.unit_price || 0) + '"></div>'
+              : '<div class="field mt-12"><label>Unité</label><input class="input" data-unit type="text" value="' + h(line.unit || 'unite') + '" placeholder="Ex. : sac, m³, heure"></div><div class="grid grid-2 mt-12" style="gap:10px"><div class="field"><label>Quantité</label><input class="input" data-qty type="number" min="0.01" step="0.01" inputmode="decimal" value="' + (line.quantity || 1) + '"></div><div class="field"><label>Prix unitaire (FCFA)</label><input class="input money-input" data-price inputmode="numeric" value="' + (line.unit_price ? B.num(line.unit_price) : '') + '" data-raw="' + (line.unit_price || 0) + '"></div></div>') +
+            '<div class="row-between mt-8"><span class="tiny muted">Montant de la ligne</span><strong data-line-total>' + B.money(B.calc.calculateLineTotal(line)) + '</strong></div>';
           const unit = B.$('[data-unit]', row);
           const qty = B.$('[data-qty]', row);
           const price = B.$('[data-price]', row);
           ui().bindMoneyInputs(row);
           function syncLine() {
-            line.unit = String(unit.value || '').trim() || 'unite';
-            line.quantity = B.parseNumber(qty.value);
+            if (laborLine) { line.unit = 'forfait'; line.quantity = 1; }
+            else {
+              line.unit = String(unit.value || '').trim() || 'unite';
+              line.quantity = B.parseNumber(qty.value);
+            }
             line.unit_price = ui().moneyValue(price);
             line.total = B.calc.calculateLineTotal(line);
             B.$('[data-line-total]', row).textContent = B.money(line.total);
             markDirty();
             recalc();
           }
-          unit.addEventListener('input', syncLine);
-          qty.addEventListener('input', syncLine);
+          if (unit) unit.addEventListener('input', syncLine);
+          if (qty) qty.addEventListener('input', syncLine);
           price.addEventListener('input', syncLine);
           B.$('[data-remove]', row).addEventListener('click', function () {
             state.doc.lines.splice(index, 1);
@@ -420,7 +430,10 @@
           const target = Array.prototype.slice.call(selectedList.querySelectorAll('[data-line-id]')).find(function (node) {
             return node.getAttribute('data-line-id') === focusLineId;
           });
-          if (target && typeof target.scrollIntoView === 'function') {
+          const firstField = target && target.querySelector('.field');
+          if (firstField && typeof firstField.scrollIntoView === 'function') {
+            firstField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else if (target && typeof target.scrollIntoView === 'function') {
             target.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
         }, 80);
@@ -464,9 +477,10 @@
         '<button class="btn btn-ghost btn-sm" data-editlines>' + ui().icon('edit', 15) + ' Modifier</button></div>' +
         '<div class="table-wrap"><table class="data"><thead><tr><th>Désignation</th><th class="num col-opt">Qté</th><th class="num col-opt">P.U.</th><th class="num">Total</th></tr></thead>' +
         '<tbody>' + t.lines.map(function (l) {
-          return '<tr><td>' + h(l.description) + '<div class="tiny muted">' + h(B.unitLabel(l.unit)) + '</div>' +
-            '<div class="cell-sub">' + B.num(l.quantity) + ' × ' + B.money(l.unit_price) + '</div></td>' +
-            '<td class="num col-opt">' + B.num(l.quantity) + '</td><td class="num col-opt">' + B.money(l.unit_price) + '</td><td class="num strong">' + B.money(l.total) + '</td></tr>';
+          const laborLine = isLaborLine(l);
+          return '<tr><td>' + h(l.description) + (laborLine ? '' : '<div class="tiny muted">' + h(B.unitLabel(l.unit)) + '</div>') +
+            '<div class="cell-sub">' + (laborLine ? 'Forfait · ' : B.num(l.quantity) + ' × ') + B.money(l.unit_price) + '</div></td>' +
+            '<td class="num col-opt">' + (laborLine ? '—' : B.num(l.quantity)) + '</td><td class="num col-opt">' + B.money(l.unit_price) + '</td><td class="num strong">' + B.money(l.total) + '</td></tr>';
         }).join('') + '</tbody></table></div></div>');
       B.$('[data-editlines]', lines).addEventListener('click', function () { state.step = 2; B.router.refresh(); });
       body.appendChild(lines);
@@ -638,9 +652,10 @@
     const doc = B.el('<div class="card"><div class="card-head"><h3>Détail</h3><span class="tiny muted">' + q.lines.length + ' ligne(s)</span></div>' +
       '<div class="table-wrap"><table class="data"><thead><tr><th>Désignation</th><th class="num col-opt">Qté</th><th class="num col-opt">P.U.</th><th class="num">Total</th></tr></thead>' +
       '<tbody>' + q.lines.map(function (l) {
-        return '<tr><td>' + h(l.description) + '<div class="tiny muted">' + h(B.unitLabel(l.unit)) + '</div>' +
-          '<div class="cell-sub">' + B.num(l.quantity) + ' × ' + B.money(l.unit_price) + '</div></td>' +
-          '<td class="num col-opt">' + B.num(l.quantity) + '</td><td class="num col-opt">' + B.money(l.unit_price) + '</td><td class="num strong">' + B.money(l.total) + '</td></tr>';
+        const laborLine = isLaborLine(l);
+        return '<tr><td>' + h(l.description) + (laborLine ? '' : '<div class="tiny muted">' + h(B.unitLabel(l.unit)) + '</div>') +
+          '<div class="cell-sub">' + (laborLine ? 'Forfait · ' : B.num(l.quantity) + ' × ') + B.money(l.unit_price) + '</div></td>' +
+          '<td class="num col-opt">' + (laborLine ? '—' : B.num(l.quantity)) + '</td><td class="num col-opt">' + B.money(l.unit_price) + '</td><td class="num strong">' + B.money(l.total) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div class="totals-box mt-16">' +
       '<div class="line"><span>Sous-total</span><span class="pill-num">' + B.money(q.subtotal) + '</span></div>' +

@@ -23,6 +23,35 @@
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     html, body { margin: 0; padding: 0; background: #EEF2F6; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: ${INK}; }
     .sheet { width: 210mm; min-height: 297mm; margin: 12px auto; background: #fff; padding: 16mm 14mm 20mm; position: relative; box-shadow: 0 6px 24px rgba(15,23,42,.12); }
+    @page { size: A4; margin: 0; }
+    .quote-sheet { padding: 13mm 13mm 18mm; }
+    .quote-sheet .logo { width: 48px; height: 48px; border-radius: 11px; font-size: 19px; }
+    .quote-sheet .brand { gap: 10px; }
+    .quote-sheet .biz-name { font-size: 16px; }
+    .quote-sheet .biz-line { font-size: 10px; line-height: 1.4; }
+    .quote-sheet .doc-head { min-width: 170px; }
+    .quote-sheet .doc-title { font-size: 21px; }
+    .quote-sheet .doc-number { font-size: 12.5px; }
+    .quote-sheet .doc-meta { font-size: 10px; line-height: 1.45; margin-top: 4px; }
+    .quote-sheet .rule { margin: 10px 0 13px; height: 2px; }
+    .quote-sheet .card { padding: 9px 11px; border-radius: 8px; }
+    .quote-sheet .card .strong { font-size: 12.5px; }
+    .quote-sheet .card .muted { font-size: 10px; }
+    .quote-sheet table { margin-top: 14px; }
+    .quote-sheet thead th { padding: 7px 8px; font-size: 9px; }
+    .quote-sheet tbody td { padding: 7px 8px; font-size: 10.5px; }
+    .quote-sheet tbody td .sub { font-size: 9px; }
+    .quote-sheet .totals { margin-top: 12px; }
+    .quote-sheet .totals td { padding: 6px 8px; font-size: 11px; }
+    .quote-sheet .totals tr.strong td { font-size: 13px; padding: 8px; }
+    .quote-sheet .blocks { gap: 10px; margin-top: 14px; }
+    .quote-sheet .block { padding: 9px 11px; border-radius: 8px; }
+    .quote-sheet .block h3 { font-size: 9px; }
+    .quote-sheet .block p { font-size: 10px; line-height: 1.45; }
+    .quote-sheet .mention { margin-top: 7px; font-size: 8.5px; line-height: 1.35; }
+    .quote-sheet .sign { margin-top: 12px; gap: 10px; }
+    .quote-sheet .sign .zone { min-height: 48px; padding: 7px 10px 15px; font-size: 9px; border-radius: 8px; }
+    .quote-sheet .foot { left: 13mm; right: 13mm; bottom: 8mm; padding-top: 6px; font-size: 8.5px; }
     .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
     .brand { display: flex; gap: 12px; align-items: flex-start; }
     .logo { width: 62px; height: 62px; border-radius: 14px; background: ${BRAND}; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 24px; letter-spacing: .5px; overflow: hidden; }
@@ -125,11 +154,17 @@
       </div>`;
   }
 
-  function linesHTML(doc) {
+  function isLaborLine(line) {
+    return /^main[\s\u2010-\u2015-]*d['’](?:oe|œ)uvre\b/i.test(String(line && line.description || '').trim());
+  }
+
+  function linesHTML(doc, opts) {
+    const options = opts || {};
     const rows = (doc.lines || []).map(function (l) {
+      const laborLine = options.hideLaborQuantity && isLaborLine(l);
       return `<tr>
         <td><span class="desc">${esc(l.description)}</span>${l.note ? '<div class="sub">' + esc(l.note) + '</div>' : ''}</td>
-        <td class="num">${B.num(l.quantity)}<div class="sub">${esc(B.unitLabel(l.unit))}</div></td>
+        <td class="num">${laborLine ? '—' : B.num(l.quantity) + '<div class="sub">' + esc(B.unitLabel(l.unit)) + '</div>'}</td>
         <td class="num">${money(l.unit_price)}</td>
         <td class="num">${money(l.total)}</td>
       </tr>`;
@@ -171,14 +206,14 @@
     const badge = '<span class="badge ' + (quote.status === 'accepte' || quote.status === 'converti' ? 'paid' : quote.status === 'brouillon' ? 'draft' : 'due') + '">' + esc(st.label) + '</span>';
     const validUntil = quote.valid_until ? 'Valable jusqu’au : ' + B.dateShort(quote.valid_until) + '<br>' : '';
     const content = `
-      <div class="sheet">
+      <div class="sheet quote-sheet">
         ${headerHTML(quote, business, { title: 'Devis', badge: badge, extraMeta: validUntil })}
         ${partiesHTML(quote, client, {
           contextTitle: 'Chantier / objet',
           contextTitleValue: project ? project.name : (quote.notes ? B.truncate(quote.notes, 80) : 'Prestation'),
           contextSub: project ? (project.address || '') : ''
         })}
-        ${linesHTML(quote)}
+        ${linesHTML(quote, { hideLaborQuantity: true })}
         ${totalsHTML(quote, { showPaid: false })}
         <div class="blocks">
           ${quote.notes ? '<div class="block"><h3>Notes</h3><p>' + esc(quote.notes) + '</p></div>' : ''}
