@@ -566,7 +566,9 @@
       try {
         if (navigator.share && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
           await navigator.share({ files: [imageFile], title: doc.number || 'Document BATIYO', text: text });
-          ui().toast('Document prêt à être envoyé depuis le partage WhatsApp.', 'success');
+          const recorded = await B.entitlementService.recordDocumentExport(entity, doc.id, 'share');
+          if (!recorded.ok) ui().toast(recorded.error || 'Le partage a été lancé, mais le compteur n’a pas pu être actualisé.', 'warning');
+          else ui().toast('Partage terminé. Votre quota a été actualisé.', 'success');
           m.close();
           return;
         }
@@ -583,6 +585,12 @@
       link.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       window.open(B.waLink(phone, text), '_blank', 'noopener');
+      const confirmed = window.confirm('Après avoir envoyé le document dans WhatsApp, confirmez-vous que le partage a bien été effectué ?');
+      if (confirmed) {
+        const recorded = await B.entitlementService.recordDocumentExport(entity, doc.id, 'share');
+        if (!recorded.ok) ui().toast(recorded.error || 'Le partage n’a pas pu être enregistré dans le quota.', 'warning');
+        else ui().toast('Partage confirmé. Votre quota a été actualisé.', 'success');
+      }
       ui().toast('Image enregistrée. Joignez-la dans WhatsApp pour envoyer le document.', 'info');
       m.close();
     });
