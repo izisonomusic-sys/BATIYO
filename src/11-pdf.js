@@ -206,7 +206,7 @@
     const badge = '<span class="badge ' + (quote.status === 'accepte' || quote.status === 'converti' ? 'paid' : quote.status === 'brouillon' ? 'draft' : 'due') + '">' + esc(st.label) + '</span>';
     const validUntil = quote.valid_until ? 'Valable jusqu’au : ' + B.dateShort(quote.valid_until) + '<br>' : '';
     const content = `
-      <div class="sheet">
+      <div class="sheet quote-sheet">
         ${headerHTML(quote, business, { title: 'Devis', badge: badge, extraMeta: validUntil })}
         ${partiesHTML(quote, client, {
           contextTitle: 'Chantier / objet',
