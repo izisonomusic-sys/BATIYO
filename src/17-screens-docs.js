@@ -348,7 +348,7 @@
           row.innerHTML = '<div class="avatar">' + ui().icon('box', 17) + '</div><div class="body"><div class="t1">' + h(item.name) + '</div></div><div class="end">' + ui().icon('plus', 17) + '</div>';
           row.addEventListener('click', function () {
             const lineId = B.uid('li');
-            state.doc.lines.unshift({ id: lineId, catalog_item_id: item.id, description: item.name, quantity: 1, unit: item.unit || 'unite', unit_price: 0 });
+            state.doc.lines.unshift({ id: lineId, catalog_item_id: item.id, description: item.name, quantity: 1, unit: isLaborLine({ description: item.name }) ? 'forfait' : (item.unit || 'unite'), unit_price: 0 });
             quoteEditor.state.focusLineId = lineId;
             markDirty();
             B.router.refresh();
@@ -368,7 +368,7 @@
           const v = ui().formValues(form);
           if (!String(v.description || '').trim()) { ui().showErrors(form, { description: 'Indiquez une désignation.' }); return; }
           const lineId = B.uid('li');
-          state.doc.lines.unshift({ id: lineId, catalog_item_id: null, description: v.description.trim(), quantity: 1, unit: 'unite', unit_price: 0 });
+          state.doc.lines.unshift({ id: lineId, catalog_item_id: null, description: v.description.trim(), quantity: 1, unit: isLaborLine({ description: v.description.trim() }) ? 'forfait' : 'unite', unit_price: 0 });
           quoteEditor.state.focusLineId = lineId;
           modal.close();
           markDirty();
@@ -389,6 +389,7 @@
         state.doc.lines.forEach(function (line, index) {
           const row = B.el('<div class="card" data-line-id="' + h(line.id) + '" style="padding:14px"></div>');
           const laborLine = isLaborLine(line);
+          if (laborLine) { line.unit = 'forfait'; line.quantity = 1; line.total = B.calc.calculateLineTotal(line); }
           row.innerHTML = '<div class="row-between"><div class="strong">' + h(line.description) + '</div><button class="iconbtn" data-remove aria-label="Retirer">' + ui().icon('trash', 17) + '</button></div>' +
             (laborLine
               ? '<div class="field mt-12"><label>Prix forfaitaire (FCFA)</label><input class="input money-input" data-price inputmode="numeric" value="' + (line.unit_price ? B.num(line.unit_price) : '') + '" data-raw="' + (line.unit_price || 0) + '"></div>'
