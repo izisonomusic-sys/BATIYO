@@ -73,6 +73,14 @@
     .doc-meta { font-size: 11.5px; color: ${MUTED}; line-height: 1.6; margin-top: 6px; }
     .rule { height: 3px; background: linear-gradient(90deg, ${BRAND} 0%, ${BRAND} 45%, #F59E0B 45%, #F59E0B 60%, ${LINE} 60%); margin: 14px 0 18px; border-radius: 2px; }
     .parties { display: flex; gap: 14px; }
+    .quote-document-title { text-align:center; font-size:30px; font-weight:850; letter-spacing:1.5px; color:${BRAND}; margin:0 0 4px; }
+    .quote-document-meta { text-align:center; color:${MUTED}; font-size:10.5px; margin-bottom:14px; }
+    .quote-parties { display:flex; gap:12px; align-items:stretch; }
+    .quote-party { flex:1; min-width:0; border:1px solid ${LINE}; border-radius:10px; padding:12px 14px; background:${BG}; font-size:10.5px; color:${MUTED}; line-height:1.55; overflow-wrap:anywhere; }
+    .quote-party h3,.quote-object h3 { margin:0 0 6px; font-size:10px; letter-spacing:.7px; color:${BRAND_DARK}; }
+    .quote-party .party-name { color:#0F172A; font-size:13px; font-weight:750; margin-bottom:4px; }
+    .quote-object { margin-top:11px; padding:10px 13px; border:1px solid ${LINE}; border-radius:9px; background:#fff; font-size:11.5px; line-height:1.5; }
+    .quote-object div { font-weight:650; color:#0F172A; white-space:pre-wrap; }
     .card { flex: 1; border: 1px solid ${LINE}; border-radius: 10px; padding: 12px 14px; background: ${BG}; }
     .card h3 { margin: 0 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .8px; color: ${BRAND_DARK}; font-weight: 700; }
     .card .strong { font-size: 14px; font-weight: 700; }
@@ -208,20 +216,21 @@
   /* --------------------------- Devis (#38, #212) -------------------------- */
   function quoteHTML(quote, opts) {
     const o = opts || {};
-    const business = B.session.business();
-    const client = B.clientService.get(quote.client_id);
+    const business = quote.business_snapshot || B.session.business();
+    const client = quote.client_snapshot || B.clientService.get(quote.client_id);
     const project = quote.project_id ? B.projectService.get(quote.project_id) : null;
     const st = B.status(B.QUOTE_STATUSES, quote.status);
     const badge = '<span class="badge ' + (quote.status === 'accepte' || quote.status === 'converti' ? 'paid' : quote.status === 'brouillon' ? 'draft' : 'due') + '">' + esc(st.label) + '</span>';
     const validUntil = quote.valid_until ? 'Valable jusqu’au : ' + B.dateShort(quote.valid_until) + '<br>' : '';
     const content = `
       <div class="sheet quote-sheet">
-        ${headerHTML(quote, business, { title: 'Devis', badge: badge, extraMeta: validUntil })}
-        ${partiesHTML(quote, client, {
-          contextTitle: 'Chantier / objet',
-          contextTitleValue: project ? project.name : (quote.notes ? B.truncate(quote.notes, 80) : 'Prestation'),
-          contextSub: project ? (project.address || '') : ''
-        })}
+        <div class="quote-document-title">DEVIS</div>
+        <div class="quote-document-meta">${esc(quote.number || '')} · ${esc(B.dateLong(quote.date))} · ${validUntil}${badge}</div>
+        <div class="quote-parties">
+          <div class="quote-party"><h3>ENTREPRISE</h3><div class="party-name">${esc(business.name || 'Mon entreprise')}</div><div>${business.phone ? 'Tél. ' + esc(business.phone) + '<br>' : ''}${business.address ? esc(business.address) + '<br>' : ''}${business.email ? esc(business.email) : ''}</div></div>
+          <div class="quote-party"><h3>CLIENT</h3><div class="party-name">${esc(client ? client.name : 'Client à préciser')}</div><div>${client && client.phone ? 'Tél. ' + esc(client.phone) + '<br>' : ''}${client && client.address ? esc(client.address) + '<br>' : ''}${client && client.email ? esc(client.email) : ''}</div></div>
+        </div>
+        <div class="quote-object"><h3>OBJET DU DEVIS</h3><div>${esc(quote.object || (project ? project.name : 'Prestation'))}</div></div>
         ${linesHTML(quote, { hideLaborQuantity: true })}
         ${totalsHTML(quote, { showPaid: false })}
         <div class="blocks">
