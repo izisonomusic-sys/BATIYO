@@ -306,8 +306,6 @@
   /* --------------------- Ouverture / impression / export ------------------ */
   async function openPreview(html, opts) {
     const o = opts || {};
-    /* Ouvrir la fenêtre pendant le geste utilisateur : après un await, les
-       navigateurs mobiles bloquent souvent les fenêtres comme popups. */
     let win = null;
     try { win = window.open('', '_blank'); } catch (e) { win = null; }
     if (o.documentType && o.documentId && B.entitlementService) {
@@ -317,16 +315,22 @@
         return { ok: false, reason: 'subscription_required' };
       }
     }
-    /* Aperçu autonome : le bouton Imprimer / Enregistrer en PDF fonctionne
-       sans connexion, puisque le HTML et les données sont déjà sur l'appareil. */
-    if (win && win.document) {
+    if (win && !win.closed) {
+      /* La boîte d'impression ne permet pas de savoir si le PDF a été enregistré
+         ou si l'utilisateur a annulé. Une confirmation explicite évite de
+         consommer le quota en cas d'annulation. */
+      if (o.documentType && o.documentId && B.entitlementService) {
+        win.addEventListener('afterprint', async function () {
+          if (!win.confirm('Avez-vous bien enregistré ou téléchargé le PDF ?')) return;
+          const result = await B.entitlementService.recordDocumentExport(o.documentType, o.documentId, 'download');
+          if (!result.ok) window.alert(result.error || 'L’export n’a pas pu être confirmé. Réessayez lorsque vous serez connecté.');
+        }, { once: true });
+      }
       win.document.open();
       win.document.write(html);
       win.document.close();
       return { ok: true, mode: 'window' };
     }
-    /* Repli hors ligne si les popups sont bloquées : garder un fichier lisible
-       localement, que l'utilisateur peut ouvrir puis imprimer en PDF. */
     const ok = B.download((o.filename || 'batiyo-document') + '.html', html, 'text/html;charset=utf-8');
     return { ok: ok, mode: 'download_html' };
   }
