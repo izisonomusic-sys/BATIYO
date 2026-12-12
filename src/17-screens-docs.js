@@ -196,7 +196,7 @@
     wrap.appendChild(head);
 
     const stepper = B.el('<div class="stepper"></div>');
-    const STEPS = [['client', 'Client'], ['items', 'Matériels'], ['summary', 'Vérification']];
+    const STEPS = [['client', 'Client'], ['object', 'Objet'], ['items', 'Matériels'], ['summary', 'Vérification']];
     STEPS.forEach(function (s, i) {
       const b = B.el('<button class="st' + (state.step === i + 1 ? ' active' : '') + (state.step > i + 1 ? ' done' : '') + '"><span class="n">' + (i + 1) + '</span>' + h(s[1]) + '</button>');
       b.addEventListener('click', function () { state.step = i + 1; B.router.refresh(); });
@@ -298,6 +298,7 @@
           form.appendChild(ui().field({ label: 'Téléphone', name: 'phone', type: 'tel', placeholder: '+228 90 12 34 56' }));
           form.appendChild(ui().field({ label: 'Quartier', name: 'district', placeholder: 'Ex. : Agoè' }));
           form.appendChild(ui().field({ label: 'Ville', name: 'city', placeholder: 'Ex. : Lomé' }));
+          form.appendChild(ui().field({ label: 'Adresse complémentaire (facultatif)', name: 'address_extra', placeholder: 'Rue, repère, numéro…' }));
           const modal = ui().modal({ title: 'Ajouter un client', body: form, size: 'wide' });
           const saveClient = B.el('<button class="btn btn-primary">Enregistrer le client</button>');
           const cancel = B.el('<button class="btn btn-ghost" data-close>Annuler</button>');
@@ -305,7 +306,7 @@
           saveClient.addEventListener('click', function () {
             const v = ui().formValues(form);
             if (!String(v.name || '').trim()) { ui().showErrors(form, { name: 'Indiquez le nom du client.' }); return; }
-            const address = [v.district, v.city].filter(Boolean).join(', ');
+            const address = [v.district, v.city, v.address_extra].filter(Boolean).join(', ');
             const created = B.clientService.create({ name: v.name, phone: v.phone, address: address });
             state.doc.client_id = created.id;
             markDirty();
@@ -323,7 +324,21 @@
       });
     }
 
-    /* ----------------------------- Étape 2 : matériels -------------------- */
+    /* ----------------------------- Étape 2 : objet du devis -------------- */
+    function renderObject() {
+      const card = B.el('<div class="card card-pad-lg"></div>');
+      card.innerHTML = '<h3>Quel est l’objet de votre devis ?</h3><p class="muted small mt-8 mb-16">Décrivez brièvement les travaux ou la prestation, par exemple : Construction d’une villa.</p>';
+      const form = B.el('<div class="form-grid"></div>');
+      form.appendChild(ui().field({ label: 'Objet du devis', name: 'object', type: 'textarea', value: state.doc.object || '', required: true, placeholder: 'Ex. : Construction d’une villa' }));
+      card.appendChild(form); body.appendChild(card);
+      navButtons(1, 3, function () {
+        const value = ui().formValues(form).object;
+        if (!String(value || '').trim()) { ui().toast('Renseignez l’objet du devis pour continuer.', 'error'); return false; }
+        state.doc.object = String(value).trim(); markDirty(); return true;
+      });
+    }
+
+    /* ----------------------------- Étape 3 : matériels -------------------- */
     function renderItems() {
       const card = B.el('<div class="card card-pad-lg"></div>');
       card.innerHTML = '<h3>Quels matériels ou prestations faut-il ajouter ?</h3><p class="muted small mt-8">Touchez un élément pour l’ajouter. Ensuite, indiquez seulement la quantité et le prix unitaire.</p>';
@@ -446,14 +461,14 @@
       body.appendChild(totals);
       const sticky = B.el('<div class="sticky-actions btn-row"></div>');
       const back = B.el('<button class="btn btn-ghost">' + ui().icon('arrowLeft', 16) + ' Retour</button>');
-      back.addEventListener('click', function () { state.step = 1; B.router.refresh(); });
+      back.addEventListener('click', function () { state.step = 2; B.router.refresh(); });
       const next = B.el('<button class="btn btn-primary">Vérifier mon devis ' + ui().icon('chevronRight', 16) + '</button>');
       next.addEventListener('click', function () {
         if (!state.doc.lines.length) { ui().toast('Ajoutez au moins un matériel ou une prestation.', 'error'); return; }
         if (state.doc.lines.some(function (line) { return !(Number(line.quantity) > 0) || !(Number(line.unit_price) >= 0); })) {
           ui().toast('Vérifiez les quantités et les prix de vos éléments.', 'error'); return;
         }
-        state.step = 3;
+        state.step = 4;
         B.router.refresh();
       });
       sticky.appendChild(back); sticky.appendChild(next);
@@ -482,7 +497,7 @@
             '<div class="cell-sub">' + (laborLine ? 'Forfait · ' : B.num(l.quantity) + ' × ') + B.money(l.unit_price) + '</div></td>' +
             '<td class="num col-opt">' + (laborLine ? '—' : B.num(l.quantity)) + '</td><td class="num col-opt">' + B.money(l.unit_price) + '</td><td class="num strong">' + B.money(l.total) + '</td></tr>';
         }).join('') + '</tbody></table></div></div>');
-      B.$('[data-editlines]', lines).addEventListener('click', function () { state.step = 2; B.router.refresh(); });
+      B.$('[data-editlines]', lines).addEventListener('click', function () { state.step = 3; B.router.refresh(); });
       body.appendChild(lines);
 
       const totalsCard = B.el('<div class="card"></div>');
@@ -511,7 +526,7 @@
       const sticky = B.el('<div class="sticky-actions stack-sm"></div>');
       const row = B.el('<div class="btn-row"></div>');
       const back = B.el('<button class="btn btn-ghost">' + ui().icon('arrowLeft', 16) + ' Retour</button>');
-      back.addEventListener('click', function () { state.step = 2; B.router.refresh(); });
+      back.addEventListener('click', function () { state.step = 3; B.router.refresh(); });
       const draft = B.el('<button class="btn btn-ghost">Enregistrer le brouillon</button>');
       draft.addEventListener('click', function () {
         const s = save(false);
@@ -528,7 +543,7 @@
           const firstError = Object.keys(errs.errors)[0];
           ui().toast(errs.errors[firstError], 'error');
           if (firstError === 'client_id') { state.step = 1; B.router.refresh(); }
-          if (firstError === 'lines') { state.step = 2; B.router.refresh(); }
+          if (firstError === 'lines') { state.step = 3; B.router.refresh(); }
           return;
         }
         const saved = save(false);
@@ -574,7 +589,8 @@
 
     /* ------------------------------- Rendu final ------------------------- */
     if (state.step === 1) renderClient();
-    else if (state.step === 2) renderItems();
+    else if (state.step === 2) renderObject();
+    else if (state.step === 3) renderItems();
     else renderSummary();
 
     B.$('[data-back]', head).addEventListener('click', function () {
