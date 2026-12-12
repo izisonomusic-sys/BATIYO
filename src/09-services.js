@@ -264,6 +264,9 @@
       const payload = {
         business_id: bid(),
         client_id: data.client_id || null,
+        client_snapshot: (function () { const c = B.clientService.get(data.client_id); return c ? { name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || '' } : (data.client_snapshot || null); })(),
+        business_snapshot: data.business_snapshot || (function () { const b = B.session.business(); return { name: b.name || '', phone: b.phone || '', email: b.email || '', address: b.address || '', logo: b.logo || '' }; })(),
+        object: data.object || '',
         project_id: data.project_id || null,
         profession_id: data.profession_id || B.session.professionId(),
         status: data.status || 'brouillon',
