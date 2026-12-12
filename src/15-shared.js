@@ -74,9 +74,10 @@
     const save = B.el('<button class="btn btn-primary">' + (isEdit ? 'Enregistrer' : 'Créer le client') + '</button>');
     const cancel = B.el('<button class="btn btn-ghost" data-close>Annuler</button>');
     m.foot.appendChild(cancel); m.foot.appendChild(save);
-    save.addEventListener('click', function () {
+    save.addEventListener('click', async function () {
       const v = ui().formValues(form);
       if (!v.name) { ui().showErrors(form, { name: 'Indiquez le nom du client.' }); return; }
+      if (!isEdit && B.entitlementService && !(await B.entitlementService.requireEntityCreation('client'))) return;
       const row = isEdit ? B.clientService.update(client.id, v) : B.clientService.create(v);
       m.close();
       ui().toast(isEdit ? 'Client mis à jour.' : 'Client créé avec succès.', 'success');
@@ -181,11 +182,12 @@
     const save = B.el('<button class="btn btn-primary">' + (isEdit ? 'Enregistrer' : 'Créer le chantier') + '</button>');
     const cancel = B.el('<button class="btn btn-ghost" data-close>Annuler</button>');
     m.foot.appendChild(cancel); m.foot.appendChild(save);
-    save.addEventListener('click', function () {
+    save.addEventListener('click', async function () {
       const v = ui().formValues(form);
       if (!selectedClient) { const e = B.$('.error', clientPick); e.textContent = 'Choisissez un client.'; e.hidden = false; return; }
       if (!v.name) { ui().showErrors(form, { name: 'Indiquez le nom du chantier.' }); return; }
-      B.$$('[data-b]', budgetBox).forEach(function (i) { budget[i.dataset.b] = ui().moneyValue(i); });
+      if (!isEdit && B.entitlementService && !(await B.entitlementService.requireEntityCreation('project'))) return;
+      B.$('[data-b]', budgetBox).forEach(function (i) { budget[i.dataset.b] = ui().moneyValue(i); });
       const payload = Object.assign({}, v, {
         client_id: selectedClient.id, budget: budget,
         quote_total: ui().moneyValue(B.$('[name="quote_total"]', form))
