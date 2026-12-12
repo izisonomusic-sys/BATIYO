@@ -38,8 +38,6 @@
     .quote-sheet .rule { margin: 9px 0 12px; height: 3px; }
     .quote-sheet .parties { gap: 10px; }
     .quote-sheet .card { padding: 8px 10px; }
-    .quote-sheet .sign { margin-top: 9px; gap: 9px; }
-    .quote-sheet .sign .zone { min-height: 0; height: 38px; padding: 6px 9px 7px; font-size: 8.5px; line-height: 1.25; }
     .quote-sheet .foot { display: none; }
     .quote-sheet .mention { display: none; }
     @media print { .quote-sheet { padding: 12mm 13mm 12mm; } }
@@ -61,6 +59,8 @@
     .quote-sheet .sign { margin-top: 12px; gap: 10px; }
     .quote-sheet .sign .zone { min-height: 48px; padding: 7px 10px 15px; font-size: 9px; border-radius: 8px; }
     .quote-sheet .foot { left: 13mm; right: 13mm; bottom: 8mm; padding-top: 6px; font-size: 8.5px; }
+    .quote-sheet .sign { margin-top: 9px; gap: 9px; }
+    .quote-sheet .sign .zone { min-height: 0; height: 38px; padding: 6px 9px 7px; font-size: 8.5px; line-height: 1.25; }
     .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
     .brand { display: flex; gap: 12px; align-items: flex-start; }
     .logo { width: 62px; height: 62px; border-radius: 14px; background: ${BRAND}; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 24px; letter-spacing: .5px; overflow: hidden; }
