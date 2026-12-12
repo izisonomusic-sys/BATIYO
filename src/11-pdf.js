@@ -24,16 +24,23 @@
     html, body { margin: 0; padding: 0; background: #EEF2F6; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: ${INK}; }
     .sheet { width: 210mm; min-height: 297mm; margin: 12px auto; background: #fff; padding: 16mm 14mm 20mm; position: relative; box-shadow: 0 6px 24px rgba(15,23,42,.12); }
     @page { size: A4; margin: 0; }
-    .quote-sheet { padding: 13mm 13mm 18mm; }
-    .quote-sheet .logo { width: 48px; height: 48px; border-radius: 11px; font-size: 19px; }
-    .quote-sheet .brand { gap: 10px; }
-    .quote-sheet .biz-name { font-size: 16px; }
-    .quote-sheet .biz-line { font-size: 10px; line-height: 1.4; }
-    .quote-sheet .doc-head { min-width: 170px; }
-    .quote-sheet .doc-title { font-size: 21px; }
-    .quote-sheet .doc-number { font-size: 12.5px; }
-    .quote-sheet .doc-meta { font-size: 10px; line-height: 1.45; margin-top: 4px; }
-    .quote-sheet .rule { margin: 10px 0 13px; height: 2px; }
+    .quote-sheet { padding: 12mm 13mm 13mm; }
+    .quote-sheet .top { align-items: stretch; gap: 18px; }
+    .quote-sheet .brand { flex: 1; gap: 11px; align-items: center; min-width: 0; }
+    .quote-sheet .logo { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 10px; font-size: 17px; }
+    .quote-sheet .biz-name { font-size: 17px; line-height: 1.2; letter-spacing: -.35px; }
+    .quote-sheet .biz-line { margin-top: 4px; font-size: 9.5px; line-height: 1.35; }
+    .quote-sheet .doc-head { min-width: 155px; padding: 10px 12px; border: 1px solid #D7E8E6; border-radius: 10px; background: #F3F8F7; text-align: left; }
+    .quote-sheet .doc-title { font-size: 19px; line-height: 1.1; letter-spacing: .8px; }
+    .quote-sheet .doc-number { font-size: 11px; margin-top: 4px; color: #115E59; }
+    .quote-sheet .doc-meta { font-size: 9px; line-height: 1.4; margin-top: 5px; }
+    .quote-sheet .doc-head .badge { margin-top: 5px; }
+    .quote-sheet .rule { margin: 9px 0 12px; height: 3px; }
+    .quote-sheet .parties { gap: 10px; }
+    .quote-sheet .card { padding: 8px 10px; }
+    .quote-sheet .foot { display: none; }
+    .quote-sheet .mention { display: none; }
+    @media print { .quote-sheet { padding: 12mm 13mm 12mm; } }
     .quote-sheet .card { padding: 9px 11px; border-radius: 8px; }
     .quote-sheet .card .strong { font-size: 12.5px; }
     .quote-sheet .card .muted { font-size: 10px; }
@@ -52,6 +59,8 @@
     .quote-sheet .sign { margin-top: 12px; gap: 10px; }
     .quote-sheet .sign .zone { min-height: 48px; padding: 7px 10px 15px; font-size: 9px; border-radius: 8px; }
     .quote-sheet .foot { left: 13mm; right: 13mm; bottom: 8mm; padding-top: 6px; font-size: 8.5px; }
+    .quote-sheet .sign { margin-top: 9px; gap: 9px; }
+    .quote-sheet .sign .zone { min-height: 0; height: 38px; padding: 6px 9px 7px; font-size: 8.5px; line-height: 1.25; }
     .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
     .brand { display: flex; gap: 12px; align-items: flex-start; }
     .logo { width: 62px; height: 62px; border-radius: 14px; background: ${BRAND}; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 24px; letter-spacing: .5px; overflow: hidden; }
@@ -219,16 +228,9 @@
           ${quote.notes ? '<div class="block"><h3>Notes</h3><p>' + esc(quote.notes) + '</p></div>' : ''}
           ${quote.conditions ? '<div class="block"><h3>Conditions</h3><p>' + esc(quote.conditions) + '</p></div>' : ''}
         </div>
-        ${(quote.reference ? '<div class="mention">Référence : ' + esc(quote.reference) + '</div>' : '')}
-        <div class="mention">Montants exprimés en ${esc((B.session.settings() || {}).currency || 'FCFA')}. Document non contractuel tant qu’il n’est pas signé. Aucun paiement n’est encaissé par BATIYO : le règlement se fait directement entre vous et votre client.</div>
-        <div class="mention">Document ${esc(quote.number)} · version ${quote.version || 1} · généré le ${B.dateLong(B.today())}${quote.valid_until ? ' · valable jusqu’au ' + B.dateLong(quote.valid_until) : ''}.</div>
         <div class="sign">
-          <div class="zone">Signature de l’entreprise<br>${esc(business.manager_name || business.name || '')}</div>
+          <div class="zone">Signature de l’entreprise</div>
           <div class="zone">Bon pour accord — signature du client</div>
-        </div>
-        <div class="foot">
-          <div>${esc(business.name || '')} ${business.phone ? '· ' + esc(business.phone) : ''}</div>
-          <div>${esc(business.name || 'BATIYO')} — ${esc(quote.number)}</div>
         </div>
       </div>`;
     return page(('Devis ' + (quote.number || '') + ' — ' + (business.name || '')).trim(), content, o);
