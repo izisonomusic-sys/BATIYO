@@ -219,13 +219,11 @@
     const business = quote.business_snapshot || B.session.business();
     const client = quote.client_snapshot || B.clientService.get(quote.client_id);
     const project = quote.project_id ? B.projectService.get(quote.project_id) : null;
-    const st = B.status(B.QUOTE_STATUSES, quote.status);
-    const badge = '<span class="badge ' + (quote.status === 'accepte' || quote.status === 'converti' ? 'paid' : quote.status === 'brouillon' ? 'draft' : 'due') + '">' + esc(st.label) + '</span>';
     const validUntil = quote.valid_until ? 'Valable jusqu’au : ' + B.dateShort(quote.valid_until) + '<br>' : '';
     const content = `
       <div class="sheet quote-sheet">
         <div class="quote-document-title">DEVIS</div>
-        <div class="quote-document-meta">${esc(quote.number || '')} · ${esc(B.dateLong(quote.date))} · ${validUntil}${badge}</div>
+        <div class="quote-document-meta">${esc(quote.number || '')} · ${esc(B.dateLong(quote.date))} · ${validUntil}</div>
         <div class="quote-parties">
           <div class="quote-party"><h3>ENTREPRISE</h3><div class="party-name">${esc(business.name || 'Mon entreprise')}</div><div>${business.phone ? 'Tél. ' + esc(business.phone) + '<br>' : ''}${business.address ? esc(business.address) + '<br>' : ''}${business.email ? esc(business.email) : ''}</div></div>
           <div class="quote-party"><h3>CLIENT</h3><div class="party-name">${esc(client ? client.name : 'Client à préciser')}</div><div>${client && client.phone ? 'Tél. ' + esc(client.phone) + '<br>' : ''}${client && client.address ? esc(client.address) + '<br>' : ''}${client && client.email ? esc(client.email) : ''}</div></div>

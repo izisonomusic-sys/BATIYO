@@ -303,9 +303,10 @@
           const saveClient = B.el('<button class="btn btn-primary">Enregistrer le client</button>');
           const cancel = B.el('<button class="btn btn-ghost" data-close>Annuler</button>');
           modal.foot.appendChild(cancel); modal.foot.appendChild(saveClient);
-          saveClient.addEventListener('click', function () {
+          saveClient.addEventListener('click', async function () {
             const v = ui().formValues(form);
             if (!String(v.name || '').trim()) { ui().showErrors(form, { name: 'Indiquez le nom du client.' }); return; }
+            if (B.entitlementService && !(await B.entitlementService.requireEntityCreation('client'))) return;
             const address = [v.district, v.city, v.address_extra].filter(Boolean).join(', ');
             const created = B.clientService.create({ name: v.name, phone: v.phone, address: address });
             state.doc.client_id = created.id;

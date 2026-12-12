@@ -241,6 +241,57 @@
 
   /* -------------------- Quotas documents / abonnement ------------------- */
   B.entitlementService = {
+    /* Limites gratuites : 10 clients et 10 chantiers par entreprise. */
+    requireEntityCreation: async function (type) {
+      const config = {
+        client: { table: 'clients', label: 'clients' },
+        project: { table: 'projects', label: 'chantiers' }
+      };
+      const item = config[type];
+      if (!item) return false;
+      const businessId = B.session.businessId();
+      function countLocal() {
+        return (B.DataRepository.local.table(item.table) || []).filter(function (row) {
+          return !row.deleted_at && (!row.business_id || row.business_id === businessId);
+        }).length;
+      }
+      function cachedPro() {
+        const meta = B.DataRepository.local.load().meta || {};
+        const cached = meta.offline_entitlement;
+        return !!(cached && cached.business_id === businessId && cached.valid_until && Date.parse(cached.valid_until) >= Date.now());
+      }
+      function deny() {
+        const message = 'La formule gratuite permet d’enregistrer 10 ' + item.label + ' maximum. Passez à BATIYO Pro pour en ajouter davantage.';
+        if (typeof window !== 'undefined' && window.alert) window.alert(message);
+        if (B.router) B.router.go('/pricing');
+        return false;
+      }
+      if (B.DataRepository.remote && B.DataRepository.remote.ready) {
+        try {
+          if (B.DataRepository.syncNow) await B.DataRepository.syncNow();
+          const res = await B.DataRepository.remote.rpc('get_document_quota');
+          if (res.error) throw res.error;
+          const quota = res.data || {};
+          if (quota.subscription_active) {
+            if (quota.grace_until) {
+              const db = B.DataRepository.local.load();
+              db.meta = db.meta || {};
+              db.meta.offline_entitlement = {
+                business_id: businessId, plan: quota.plan || 'pro',
+                valid_until: quota.grace_until, checked_at: new Date().toISOString()
+              };
+              B.DataRepository.local.importDB(db);
+            }
+            return true;
+          }
+          return countLocal() < 10 ? true : deny();
+        } catch (e) {
+          /* Si le réseau est indisponible, appliquer le quota local connu. */
+        }
+      }
+      if (cachedPro()) return true;
+      return countLocal() < 10 ? true : deny();
+    },
     checkDocumentExport: async function (type, documentId) {
       function offlineFreeCheck() {
         const table = type === 'quote' ? 'quotes' : 'invoices';
