@@ -810,9 +810,12 @@
           // Le nom du prestataire reste interne : il n'est pas affiché au client.
         }
         if (data.action_url) {
-          const action = B.el('<a class="btn btn-primary btn-block mt-12" target="_blank" rel="noopener noreferrer">Continuer si votre opérateur le demande</a>');
-          action.href = data.action_url;
-          form.insertBefore(action, feedback.nextSibling);
+          feedback.className = 'banner banner-info';
+          feedback.textContent = 'Paiement initialisé. Redirection vers la page de paiement sécurisée Moneroo…';
+          // Moneroo Standard retourne un checkout_url : le client doit suivre ce lien.
+          // La confirmation de l'abonnement est ensuite faite côté serveur par webhook/vérification.
+          window.location.assign(data.action_url);
+          return;
         }
         if (data.subscription_id) {
           const statusLine = B.el('<p class="tiny muted mt-8" aria-live="polite">Vérification de la confirmation du paiement…</p>');
