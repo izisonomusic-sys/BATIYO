@@ -649,7 +649,7 @@
         '<li>' + ui().icon('check', 17) + '<span>Vos données restent conservées</span></li></ul>' +
         '<a class="btn btn-primary btn-block mt-12" href="#/subscribe/' + h(p.id) + '">Prends mon abonnement</a></article>';
     }).join('');
-    return publicPage('Choisissez votre abonnement', 'Sélectionnez la durée qui correspond à votre activité. Chaque formule BATIYO Pro donne accès aux fonctionnalités avancées.',
+    const page = publicPage('Choisissez votre abonnement', 'Sélectionnez la durée qui correspond à votre activité. Chaque formule BATIYO Pro donne accès aux fonctionnalités avancées.',
       '<section class="pricing-intro mt-24"><span class="eyebrow">' + ui().icon('creditCard', 15) + ' BATIYO Pro</span>' +
       '<h2>Un abonnement. Toute votre activité mieux suivie.</h2><p class="muted">Choisissez votre durée, puis renseignez vos coordonnées pour préparer le paiement mobile.</p></section>' +
       '<div class="grid grid-2 grid-4-md subscription-grid mt-16">' + cards + '</div>' +
@@ -660,95 +660,62 @@
       '<div class="mt-12">' + faqItem('Les 10 devis et 10 factures gratuits se renouvellent-ils chaque mois ?', 'Non. Il s’agit d’un essai unique à vie par compte. Le compteur ne revient pas à zéro chaque mois.') + '</div>' +
       '<div>' + faqItem('Puis-je continuer à travailler après avoir utilisé mes documents gratuits ?', 'Oui. Vous pouvez toujours créer et enregistrer des brouillons. Le téléchargement PDF et le partage des documents créés au-delà du quota nécessitent un abonnement Pro.') + '</div>' +
       '<div>' + faqItem('Est-ce que je perds mes documents si mon abonnement expire ?', 'Non. Vos devis, factures et autres données restent conservés. Les droits Pro restent actifs pendant la période de grâce de 7 jours après expiration.') + '</div></div>', true);
+    const returnedSubscriptionId = new URLSearchParams(window.location.search || '').get('saspay_subscription_id');
+    if (returnedSubscriptionId && B.session && B.session.isLoggedIn() &&
+        B.DataRepository.remote && B.DataRepository.remote.ready && B.DataRepository.remote.client) {
+      const statusNotice = B.el('<div class="banner banner-info mt-16" role="status">Vérification sécurisée de votre paiement SASPay…</div>');
+      page.appendChild(statusNotice);
+      B.DataRepository.remote.client.functions.invoke('payment-status', {
+        body: { subscription_id: returnedSubscriptionId }
+      }).then(function (result) {
+        const data = result && result.data ? result.data : null;
+        if (result && result.error) {
+          statusNotice.className = 'banner banner-warn mt-16';
+          statusNotice.textContent = 'Le paiement est peut-être terminé, mais sa vérification n’est pas encore disponible. Actualisez cette page dans quelques instants.';
+        } else if (data && data.status === 'active') {
+          statusNotice.className = 'banner banner-success mt-16';
+          statusNotice.textContent = 'Paiement confirmé ! Votre abonnement BATIYO Pro est maintenant actif.';
+        } else if (data && ['failed', 'expired', 'cancelled'].indexOf(data.status) >= 0) {
+          statusNotice.className = 'banner banner-warn mt-16';
+          statusNotice.textContent = data.message || 'Le paiement n’a pas abouti. Vous pouvez recommencer depuis les abonnements.';
+        } else {
+          statusNotice.className = 'banner banner-info mt-16';
+          statusNotice.textContent = 'Paiement en attente de confirmation. Actualisez cette page dans quelques instants pour vérifier à nouveau.';
+        }
+      }).catch(function () {
+        statusNotice.className = 'banner banner-warn mt-16';
+        statusNotice.textContent = 'Impossible de vérifier le paiement pour le moment. Actualisez cette page dans quelques instants.';
+      });
+    }
+    return page;
   }
-
-  const PAYDUNYA_COUNTRIES = [
-    { code: 'TG', name: 'Togo', prefix: '+228', operators: [
-      ['t-money-togo', 'T-Money'], ['moov-togo', 'Moov Togo']
-    ] },
-    { code: 'BJ', name: 'Bénin', prefix: '+229', operators: [
-      ['moov-benin', 'Moov'], ['mtn-benin', 'MTN'], ['celtiis-cash', 'Celtiis Cash']
-    ] },
-    { code: 'CI', name: "Côte d’Ivoire", prefix: '+225', operators: [
-      ['mtn-ci', 'MTN Money'], ['moov-ci', 'Moov Money'], ['wave-ci', 'Wave'],
-      ['orange-money-ci', 'Orange Money (code OTP)'], ['djamo-ci', 'Djamo']
-    ] },
-    { code: 'SN', name: 'Sénégal', prefix: '+221', operators: [
-      ['free-money-senegal', 'Free Money'], ['expresso-senegal', 'Expresso'],
-      ['wave-senegal', 'Wave'], ['new-orange-money-senegal', 'Orange Money (application)'],
-      ['djamo-sn', 'Djamo']
-    ] },
-    { code: 'BF', name: 'Burkina Faso', prefix: '+226', operators: [
-      ['moov-burkina', 'Moov'], ['orange-money-burkina', 'Orange Money (code OTP)']
-    ] },
-    { code: 'ML', name: 'Mali', prefix: '+223', operators: [
-      ['orange-money-mali', 'Orange Money'], ['moov-mali', 'Moov']
-    ] }
-  ];
 
   function subscribe(planId) {
     const selected = SUBSCRIPTION_PLANS.find(function (p) { return p.id === planId; });
     if (!selected) return pricing();
-    const countryOptions = PAYDUNYA_COUNTRIES.map(function (c) {
-      return '<option value="' + c.code + '"' + (c.code === 'TG' ? ' selected' : '') + '>' + h(c.name) + '</option>';
-    }).join('');
-    const wrap = publicPage('Finaliser mon abonnement', 'BATIYO accompagne les artisans dans les pays d’Afrique de l’Ouest. Choisissez votre pays et le moyen de paiement disponible.',
+    const wrap = publicPage('Finaliser mon abonnement', 'Le paiement s’effectue sur la page sécurisée SASPay. Vous y choisissez le pays et le moyen de paiement disponible.',
       '<div class="checkout-layout mt-24"><section class="card checkout-summary">' +
       '<span class="eyebrow">Votre formule</span><h2>BATIYO Pro — ' + h(selected.name) + '</h2>' +
       '<div class="checkout-amount">' + h(selected.price) + '</div><p class="muted small">' + h(selected.duration) + ' d’accès Pro à compter de la confirmation du paiement.</p>' +
       '<div class="divider"></div><div class="row-between"><span class="muted small">Abonnement</span><strong>' + h(selected.name) + '</strong></div>' +
       '<div class="row-between mt-8"><span class="muted small">Montant à payer</span><strong>' + h(selected.price) + '</strong></div>' +
-      '<p class="tiny muted mt-12">Montant affiché en FCFA (XOF). Les moyens proposés dépendent du pays et de l’activation de votre compte marchand.</p></section>' +
-      '<section class="card card-pad-lg"><h2>Vos coordonnées</h2><p class="muted small mt-8">Le paiement est traité de manière sécurisée. Selon votre opérateur, confirmez l’opération sur votre téléphone ou dans son application.</p>' +
+      '<p class="tiny muted mt-12">Montant affiché en FCFA (XOF). Les moyens proposés et les éventuels frais sont affichés sur la page sécurisée SASPay.</p></section>' +
+      '<section class="card card-pad-lg"><h2>Vos coordonnées</h2><p class="muted small mt-8">Saisissez votre nom et votre e-mail. Vous choisirez ensuite le moyen de paiement directement sur SASPay. BATIYO active Pro uniquement après vérification du paiement.</p>' +
       '<form id="subscriptionForm" class="form-grid mt-16" novalidate>' +
       '<div class="field"><label for="subscriberName">Nom et prénom</label><input class="input" id="subscriberName" name="name" type="text" autocomplete="name" placeholder="Ex. : Kossi Amégan" required></div>' +
       '<div class="field"><label for="subscriberEmail">Adresse e-mail</label><input class="input" id="subscriberEmail" name="email" type="email" autocomplete="email" placeholder="vous@exemple.com" required></div>' +
-      '<div class="field"><label for="subscriberCountry">Pays</label><select class="input" id="subscriberCountry" name="country" required>' + countryOptions + '</select><span class="hint">Les moyens de paiement disponibles dépendent du pays et de l’opérateur.</span></div>' +
-      '<div class="field"><label for="subscriberOperator">Moyen de paiement</label><select class="input" id="subscriberOperator" name="operator" required></select></div>' +
-      '<div class="field"><label for="subscriberPhone">Numéro de téléphone</label><input class="input" id="subscriberPhone" name="phone" type="tel" autocomplete="tel" placeholder="+228 90 12 34 56" required><span class="hint" id="subscriberPhoneHint">Avec l’indicatif du pays sélectionné.</span></div>' +
-      '<div class="field" id="subscriberAddressField"><label for="subscriberAddress">Ville / adresse (si demandé par l’opérateur)</label><input class="input" id="subscriberAddress" name="address" type="text" autocomplete="street-address" placeholder="Ex. : Lomé"></div>' +
-      '<div class="field" id="subscriberOtpField" hidden><label for="subscriberOtp">Code de paiement OTP</label><input class="input" id="subscriberOtp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Code obtenu auprès de votre opérateur"><span class="hint">Ne saisissez ici que le code de paiement généré par l’opérateur, jamais votre code secret Mobile Money.</span></div>' +
-      '<div class="banner banner-info"><span>' + ui().icon('smartphone', 18) + '</span><span>Votre abonnement BATIYO sera activé uniquement après confirmation vérifiée du paiement par le prestataire.</span></div>' +
-      '<button class="btn btn-primary btn-lg btn-block" type="submit">Lancer le paiement sécurisé</button>' +
+      '<div class="banner banner-info"><span>' + ui().icon('shieldCheck', 18) + '</span><span>Le paiement est traité sur la page hébergée SASPay. Ne communiquez jamais votre code secret Mobile Money à BATIYO.</span></div>' +
+      '<button class="btn btn-primary btn-lg btn-block" type="submit">Continuer vers le paiement sécurisé</button>' +
       '<p id="checkoutFeedback" class="tiny muted" role="status">Connectez-vous à votre compte BATIYO avant de payer.</p></form></section></div>' +
       '<div class="center mt-16"><a href="#/pricing" class="btn btn-ghost btn-sm">' + ui().icon('arrowLeft', 15) + ' Changer de formule</a></div>', true);
     const form = B.$('#subscriptionForm', wrap);
     const feedback = B.$('#checkoutFeedback', wrap);
-    const countryInput = B.$('#subscriberCountry', form);
-    const operatorInput = B.$('#subscriberOperator', form);
-    const phoneInput = B.$('#subscriberPhone', form);
-    const otpField = B.$('#subscriberOtpField', form);
-    const otpInput = B.$('#subscriberOtp', form);
     const submit = B.$('button[type="submit"]', form);
-
-    function selectedCountry() {
-      return PAYDUNYA_COUNTRIES.find(function (c) { return c.code === countryInput.value; }) || PAYDUNYA_COUNTRIES[0];
-    }
-    function paintOperators() {
-      const country = selectedCountry();
-      operatorInput.innerHTML = country.operators.map(function (op, i) {
-        return '<option value="' + op[0] + '"' + (i === 0 ? ' selected' : '') + '>' + h(op[1]) + '</option>';
-      }).join('');
-      phoneInput.placeholder = country.prefix + ' ...';
-      B.$('#subscriberPhoneHint', form).textContent = 'Indicatif attendu : ' + country.prefix + '. Saisissez votre numéro avec cet indicatif.';
-      paintOtp();
-    }
-    function paintOtp() {
-      const needsOtp = ['orange-money-ci', 'orange-money-burkina'].indexOf(operatorInput.value) >= 0;
-      otpField.hidden = !needsOtp;
-      otpInput.required = needsOtp;
-    }
-    countryInput.addEventListener('change', paintOperators);
-    operatorInput.addEventListener('change', paintOtp);
-    paintOperators();
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       const name = String(B.$('#subscriberName', form).value || '').trim();
       const email = String(B.$('#subscriberEmail', form).value || '').trim();
-      const country = selectedCountry();
-      const phone = String(phoneInput.value || '').replace(/[\s().-]/g, '').replace(/^00/, '+');
-      const operator = operatorInput.value;
       if (!B.session || !B.session.isLoggedIn()) {
         feedback.className = 'banner banner-warn';
         feedback.textContent = 'Connectez-vous ou créez votre compte BATIYO avant de lancer un paiement.';
@@ -759,33 +726,19 @@
         feedback.textContent = 'Veuillez renseigner un nom et une adresse e-mail valides.';
         return;
       }
-      if (!phone.startsWith(country.prefix) || !/^\+[1-9]\d{7,14}$/.test(phone)) {
-        feedback.className = 'tiny tone-danger';
-        feedback.textContent = 'Le numéro doit être au format international et commencer par ' + country.prefix + '.';
-        return;
-      }
-      if (otpInput.required && !String(otpInput.value || '').trim()) {
-        feedback.className = 'tiny tone-danger';
-        feedback.textContent = 'Saisissez le code OTP généré par votre opérateur.';
-        return;
-      }
       if (!B.DataRepository.remote || !B.DataRepository.remote.ready || !B.DataRepository.remote.client) {
         feedback.className = 'banner banner-warn';
         feedback.textContent = 'La connexion sécurisée au service de paiement est indisponible.';
         return;
       }
+
       submit.disabled = true;
-      submit.textContent = 'Connexion au service de paiement…';
+      submit.textContent = 'Préparation du paiement sécurisé…';
       feedback.className = 'tiny muted';
-      feedback.textContent = 'Création de la demande de paiement sécurisée. Ne fermez pas cette page.';
+      feedback.textContent = 'Connexion à SASPay. Ne fermez pas cette page.';
       try {
         const result = await B.DataRepository.remote.client.functions.invoke('payment-router', {
-          body: {
-            plan_id: selected.id, country_code: country.code, operator: operator,
-            customer_name: name, email: email, phone: phone,
-            address: String(B.$('#subscriberAddress', form).value || '').trim(),
-            otp: String(otpInput.value || '').trim()
-          }
+          body: { plan_id: selected.id, customer_name: name, email: email }
         });
         if (result.error) {
           let errorData = result.data || null;
@@ -793,59 +746,32 @@
           if (!errorData && errorResponse && typeof errorResponse.clone === 'function') {
             try { errorData = await errorResponse.clone().json(); } catch (_) { /* réponse non JSON */ }
           }
-          const errorCode = errorData && errorData.error;
-          if (errorCode === 'unsupported_country_or_operator') {
-            throw new Error('Le paiement n’a pas pu être lancé. Veuillez choisir un autre moyen de paiement ou contacter le support BATIYO.');
-          }
-          if (errorCode === 'softpay_operator_sandbox_unavailable') {
-            throw new Error('Les prestataires de paiement ne sont pas encore configurés en production. Vérifiez leurs clés et leur activation dans les secrets Supabase.');
-          }
           throw new Error((errorData && errorData.message) || result.error.message || 'Le service de paiement a retourné une erreur.');
         }
         const data = result.data || {};
         if (!data.success) throw new Error(data.message || data.error || 'Impossible de lancer le paiement.');
-        feedback.className = data.fallback ? 'banner banner-warn' : 'banner banner-info';
-        feedback.textContent = data.message || 'Demande envoyée. Suivez les instructions de votre opérateur.';
-        if (data.provider) {
-          // Le nom du prestataire reste interne : il n'est pas affiché au client.
-        }
+        feedback.className = 'banner banner-info';
+        feedback.textContent = data.message || 'Votre paiement sécurisé est prêt.';
         if (data.action_url) {
-          feedback.className = 'banner banner-info';
-          feedback.textContent = 'Paiement initialisé. Redirection vers la page de paiement sécurisée Moneroo…';
-          // Moneroo Standard retourne un checkout_url : le client doit suivre ce lien.
-          // La confirmation de l'abonnement est ensuite faite côté serveur par webhook/vérification.
+          feedback.textContent = 'Redirection vers la page de paiement sécurisée SASPay…';
           window.location.assign(data.action_url);
           return;
         }
+        if (data.status === 'processing') {
+          feedback.className = 'banner banner-warn';
+          feedback.textContent = data.message || 'La confirmation de SasPay tarde. Ne relancez pas le paiement ; vérifiez son statut avant toute nouvelle tentative.';
+          return;
+        }
         if (data.subscription_id) {
-          const statusLine = B.el('<p class="tiny muted mt-8" aria-live="polite">Vérification de la confirmation du paiement…</p>');
-          form.insertBefore(statusLine, feedback.nextSibling);
-          for (let check = 0; check < 30; check++) {
-            await new Promise(function (resolve) { setTimeout(resolve, 4000); });
-            if (!wrap.isConnected) break;
-            const statusResult = await B.DataRepository.remote.client.functions.invoke('payment-status', { body: { subscription_id: data.subscription_id } });
-            const statusData = statusResult && statusResult.data ? statusResult.data : null;
-            if (statusData && statusData.status === 'active') {
-              statusLine.className = 'tiny tone-success mt-8';
-              statusLine.textContent = 'Paiement confirmé ! Votre abonnement BATIYO Pro est maintenant actif.';
-              feedback.className = 'banner banner-success';
-              feedback.textContent = 'Merci ! Votre paiement a été confirmé.';
-              break;
-            }
-            if (statusData && ['failed', 'expired', 'cancelled'].indexOf(statusData.status) >= 0) {
-              statusLine.className = 'tiny tone-danger mt-8';
-              statusLine.textContent = 'Le paiement n’a pas abouti. Vous pouvez recommencer depuis la page des abonnements.';
-              break;
-            }
-            statusLine.textContent = 'Paiement en attente de confirmation…';
-          }
+          feedback.className = 'banner banner-info';
+          feedback.textContent = data.message || 'Une demande est en attente. Revenez dans quelques instants pour vérifier son statut.';
         }
       } catch (error) {
         feedback.className = 'banner banner-warn';
-        feedback.textContent = error.message || 'Le paiement n’a pas pu être initialisé. Votre abonnement sera activé uniquement après confirmation effective du paiement.';
+        feedback.textContent = error.message || 'Le paiement n’a pas pu être initialisé. Votre abonnement restera inactif tant que le paiement n’est pas confirmé.';
       } finally {
         submit.disabled = false;
-        submit.textContent = 'Lancer le paiement sécurisé';
+        submit.textContent = 'Continuer vers le paiement sécurisé';
       }
     });
     return wrap;
@@ -913,7 +839,7 @@
         ['Contact', 'Contact : à renseigner avant la mise en service commerciale.'],
         ['Hébergement', 'Les données sont conservées dans l’espace BATIYO de l’utilisateur via Supabase et mises en cache localement pour permettre l’utilisation hors connexion.'],
         ['Propriété', 'Les marques, textes et éléments graphiques de BATIYO sont protégés. Les données saisies par l’utilisateur lui appartiennent.'],
-        ['Fonctions non disponibles', 'Les abonnements BATIYO Pro peuvent être réglés par Mobile Money, selon les pays et opérateurs disponibles. Le paiement reste soumis à l’activation des comptes marchands et à la disponibilité de chaque opérateur. BATIYO ne fournit pas de portefeuille électronique ni de transfert d’argent.']
+        ['Fonctions non disponibles', 'Les abonnements BATIYO Pro peuvent être réglés sur la page sécurisée SASPay, selon les pays et moyens de paiement activés sur le compte marchand. Le règlement des factures entre clients et artisans reste manuel. BATIYO ne fournit pas de portefeuille électronique ni de transfert d’argent.']
       ]
     }
   };
