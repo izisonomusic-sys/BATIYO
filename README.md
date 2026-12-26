@@ -4,8 +4,8 @@
 Interface en français, montants en FCFA, pensée d'abord pour le téléphone, utilisable **hors connexion**.
 
 > BATIYO aide un artisan à créer ses devis, les transformer en factures, suivre ses chantiers,
-> enregistrer ses dépenses et connaître sa rentabilité — sans comptabilité complexe et **sans
-> aucun paiement en ligne**.
+> enregistrer ses dépenses et connaître sa rentabilité — sans comptabilité complexe et sans
+> paiement en ligne des factures. Les abonnements BATIYO Pro sont réglés séparément via SASPay.
 
 ---
 
@@ -56,9 +56,7 @@ Changer de métier n'altère aucun document existant (avertissement explicite da
 
 ## 3. Ce que BATIYO ne fait pas (assumé et affiché)
 
-- **Aucun paiement en ligne** : pas de Stripe, PayPal, Mobile Money, banque. Uniquement des champs
-  saisis à la main (acompte, montant payé, reste à payer, statut de paiement). Les documents et
-  l'application l'écrivent noir sur blanc.
+- **Paiement des factures non encaissé en ligne** : les acomptes, montants payés et soldes des factures restent saisis manuellement par l'artisan. Seuls les abonnements BATIYO Pro sont réglés en ligne via le checkout hébergé SASPay ; leur activation exige une confirmation serveur vérifiée.
 - **Aucune fausse IA** : l'assistant travaille **uniquement** avec les données enregistrées de
   l'utilisateur. Les calculs (totaux, marges, écarts) viennent de fonctions déterministes ; l'assistant
   ne crée ou ne modifie jamais une donnée sans **confirmation explicite** (Confirmer / Annuler) et
@@ -214,7 +212,7 @@ d'écran qui masquait la photo du hero ; balise HTML manquante déplaçant le ba
 illisible à 2 colonnes sur téléphone ; filtres provoquant un débordement horizontal ; bouton
 flottant masquant le contenu ; boutons de validation absents des modales de formulaire ; état du
 formulaire de devis perdu à chaque étape ; numérotation non repartie à zéro pour une nouvelle
-entreprise ; avertissement « aucun paiement en ligne » manquant sur les devis.
+entreprise ; avertissement sur le règlement manuel des factures manquant sur les devis.
 
 ---
 
