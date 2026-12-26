@@ -71,7 +71,9 @@ Deno.serve(async (req: Request) => {
     const normalizedEvents = eventCandidates.map(value => value.replace(/[\\s_-]+/g, "."));
     const isTestEvent =
       normalizedEvents.includes("webhook.test") ||
-      /webhook[\\s._-]*test/i.test(rawBody);
+      normalizedEvents.includes("webhook.ping") ||
+      normalizedEvents.includes("ping") ||
+      /webhook[\\s._-]*(test|ping)/i.test(rawBody);
 
     const dataForProbe = preliminary?.data || {};
     const paymentIdPresent = Boolean(
