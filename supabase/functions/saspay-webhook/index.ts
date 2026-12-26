@@ -53,8 +53,30 @@ Deno.serve(async (req: Request) => {
   const rawBody = await req.text();
   let preliminary: any = null;
   try { preliminary = JSON.parse(rawBody || "{}"); } catch { /* signature validation will reject */ }
-  const hintedEvent = String(preliminary?.event || req.headers.get("X-Webhook-Event") || "");
-  if (hintedEvent === "webhook.test") {
+  // SasPay peut présenter l'événement de validation dans le corps ou dans l'en-tête.
+  const eventCandidates = [
+    preliminary?.event,
+    preliminary?.event_type,
+    preliminary?.eventType,
+    preliminary?.type,
+    preliminary?.name,
+    preliminary?.data?.event,
+    req.headers.get("X-Webhook-Event")
+  ].map(value => String(value || "").trim().toLowerCase());
+  const isTestEvent =
+    eventCandidates.some(value => value.replace(/[\\s_-]+/g, ".") === "webhook.test") ||
+    /webhook[\\s._-]*test/i.test(rawBody);
+
+  const signatureHeader = req.headers.get("X-Webhook-Signature") || "";
+  // Le test de connectivité du tableau de bord peut être un petit POST sans
+  // signature ni identifiant de transaction. On l'accuse réception sans
+  // jamais toucher aux abonnements. Les événements financiers restent signés.
+  const isUnsignedProbe =
+    !signatureHeader &&
+    rawBody.length <= 256 &&
+    !/(transaction\\.(success|failed|cancelled)|"id"\\s*:|"amount"\\s*:)/i.test(rawBody);
+
+  if (isTestEvent || isUnsignedProbe) {
     return json({ success: true, received: true, verification: true, processing: false });
   }
 
