@@ -42,16 +42,31 @@ function extractSubscriptionId(description: unknown): string {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-  if (req.method === "GET" || req.method === "HEAD") {
-    return req.method === "HEAD"
-      ? new Response(null, { status: 200, headers: cors })
-      : json({ success: true, status: "ok", service: "batiyo-saspay-softpay-webhook" });
-  }
-  if (req.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
+  try {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (req.method === "GET" || req.method === "HEAD") {
+      return req.method === "HEAD"
+        ? new Response(null, { status: 200, headers: cors })
+        : json({ success: true, status: "ok", service: "batiyo-saspay-softpay-webhook" });
+    }
+    if (req.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
 
-  const rawBody = await req.text();
-  let preliminary: any = null;
+    // Les sondes de disponibilité du tableau SASPAY sont de petits POST sans
+    // signature. On les accuse réception sans lancer de traitement financier.
+    // Toute notification de paiement doit porter sa signature HMAC.
+    const probeSignature = req.headers.get("X-Webhook-Signature") || "";
+    const contentLength = Number(req.headers.get("content-length") || "0");
+    if (!probeSignature && contentLength > 0 && contentLength <= 512) {
+      const probeBody = await req.text();
+      console.log("SASPAY webhook connectivity probe acknowledged", {
+        contentLength,
+        bodyLength: probeBody.length
+      });
+      return json({ success: true, received: true, verification: true, processing: false });
+    }
+
+    const rawBody = await req.text();
+    let preliminary: any = null;
   try { preliminary = JSON.parse(rawBody || "{}"); } catch { /* signature validation will reject */ }
   // SasPay peut présenter l'événement de validation dans le corps ou dans l'en-tête.
   const eventCandidates = [
@@ -216,5 +231,9 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     console.error("BATIYO SASPay webhook processing failed", error);
     return json({ success: false, error: "webhook_processing_failed" }, 500);
+  }
+  } catch (error) {
+    console.error("BATIYO SASPay webhook fatal handler error", error);
+    return json({ success: false, error: "webhook_handler_error" }, 500);
   }
 });
