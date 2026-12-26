@@ -14,15 +14,15 @@ const encoder = new TextEncoder();
 function equal(a: string, b: string): boolean {
   const aa = encoder.encode(a), bb = encoder.encode(b);
   if (aa.length !== bb.length) return false;
-  let diff = 0;
-  for (let i = 0; i < aa.length; i++) diff |= aa[i] ^ bb[i];
-  return diff === 0;
+  let difference = 0;
+  for (let i = 0; i < aa.length; i++) difference |= aa[i] ^ bb[i];
+  return difference === 0;
 }
 async function sign(secret: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", encoder.encode(secret),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(message)));
-  return Array.from(bytes).map(x => x.toString(16).padStart(2, "0")).join("");
+  return Array.from(bytes).map(value => value.toString(16).padStart(2, "0")).join("");
 }
 function apiBase(apiKey: string): string {
   if (apiKey.startsWith("sk_test_")) return "https://sandbox-api.saspay.me/api/v1";
@@ -30,20 +30,15 @@ function apiBase(apiKey: string): string {
   return "";
 }
 function addMonths(date: Date, months: number): Date {
-  const d = new Date(date), day = d.getUTCDate();
-  d.setUTCDate(1);
-  d.setUTCMonth(d.getUTCMonth() + months);
-  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
-  return d;
+  const result = new Date(date), day = result.getUTCDate();
+  result.setUTCDate(1);
+  result.setUTCMonth(result.getUTCMonth() + months);
+  result.setUTCDate(Math.min(day, new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate()));
+  return result;
 }
 function extractSubscriptionId(description: unknown): string {
   const match = String(description || "").match(/BATIYO-SUB:([0-9a-f-]{36})/i);
   return match ? match[1] : "";
-}
-function isValidMoney(payment: any, expectedAmount: number): boolean {
-  return String(payment?.currency || "").toUpperCase() === "XOF" &&
-    Number.isFinite(Number(payment?.requested_amount)) &&
-    Number(payment.requested_amount) === Number(expectedAmount);
 }
 
 Deno.serve(async (req: Request) => {
@@ -51,26 +46,22 @@ Deno.serve(async (req: Request) => {
   if (req.method === "GET" || req.method === "HEAD") {
     return req.method === "HEAD"
       ? new Response(null, { status: 200, headers: cors })
-      : json({ success: true, status: "ok", service: "batiyo-saspay-webhook" });
+      : json({ success: true, status: "ok", service: "batiyo-saspay-softpay-webhook" });
   }
   if (req.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
 
   const rawBody = await req.text();
   let preliminary: any = null;
-  try { preliminary = JSON.parse(rawBody || "{}"); } catch { /* handled after signature validation */ }
-  const eventHint = String(preliminary?.event || req.headers.get("X-Webhook-Event") || "");
-  // SasPay utilise webhook.test pour valider l'URL depuis le tableau de bord.
-  // Cet événement de test ne touche jamais aux abonnements.
-  if (eventHint === "webhook.test") {
+  try { preliminary = JSON.parse(rawBody || "{}"); } catch { /* signature validation will reject */ }
+  const hintedEvent = String(preliminary?.event || req.headers.get("X-Webhook-Event") || "");
+  if (hintedEvent === "webhook.test") {
     return json({ success: true, received: true, verification: true, processing: false });
   }
 
   const webhookSecret = Deno.env.get("SASPAY_WEBHOOK_SECRET") || "";
   const apiKey = Deno.env.get("SASPAY_SECRET_KEY") || "";
   const base = apiBase(apiKey);
-  if (!webhookSecret || !base) {
-    return json({ success: false, error: "saspay_webhook_not_configured" }, 503);
-  }
+  if (!webhookSecret || !base) return json({ success: false, error: "saspay_webhook_not_configured" }, 503);
 
   const signature = req.headers.get("X-Webhook-Signature") || "";
   const timestamp = req.headers.get("X-Webhook-Timestamp") || "";
@@ -96,31 +87,35 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, received: true, ignored: true, event });
     }
 
-    const paymentId = String(data.id || "").trim();
+    const paymentId = String(data?.id || "").trim();
     if (!paymentId) return json({ success: false, error: "transaction_id_missing" }, 400);
 
-    // Toujours re-vérifier la transaction côté SasPay avant de changer l'accès Pro.
+    // Le webhook déclenche une vérification indépendante auprès de SasPay.
     const verifyResponse = await fetch(base + "/payments/" + encodeURIComponent(paymentId) + "/verify/", {
       headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
       signal: AbortSignal.timeout(15000)
     });
     const verifyPayload = await verifyResponse.json().catch(() => ({}));
     if (!verifyResponse.ok || verifyPayload?.success === false) {
-      console.error("SasPay transaction verification unavailable", verifyResponse.status);
       return json({ success: false, error: "transaction_verification_unavailable" }, 503);
     }
     const verified = verifyPayload?.data || verifyPayload;
     const verifiedStatus = String(verified?.status || "").toUpperCase();
-    const subscriptionId = extractSubscriptionId(verified?.description || data?.description);
+    const amount = Number(verified?.requested_amount);
+    const currency = String(verified?.currency || "").toUpperCase();
+    const marker = extractSubscriptionId(verified?.description || data?.description);
+    if (!Number.isFinite(amount) || currency !== "XOF") {
+      return json({ success: false, error: "invalid_transaction_amount_or_currency" }, 400);
+    }
 
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
     let sub: any = null;
-    if (subscriptionId) {
+    if (marker) {
       const { data: found, error } = await admin.from("business_subscriptions")
         .select("id,status,amount_fcfa,billing_period_months,metadata")
-        .eq("id", subscriptionId).eq("provider", "saspay").maybeSingle();
+        .eq("id", marker).eq("provider", "saspay").maybeSingle();
       if (error) throw error;
       sub = found;
     }
@@ -132,66 +127,62 @@ Deno.serve(async (req: Request) => {
       sub = found;
     }
     if (!sub) return json({ success: true, received: true, unmatched: true });
+    if (amount !== Number(sub.amount_fcfa)) return json({ success: false, error: "amount_mismatch" }, 409);
 
-    if (!isValidMoney(verified, Number(sub.amount_fcfa))) {
-      return json({ success: false, error: "payment_amount_or_currency_mismatch" }, 409);
-    }
+    if (sub.status === "active") return json({ success: true, received: true, already_processed: true });
+    if (sub.status !== "pending") return json({ success: true, received: true, already_settled: true, status: sub.status });
 
-    const now = new Date();
     let nextSubscriptionStatus = "";
     let nextAttemptStatus = "";
-    if (verifiedStatus === "SUCCESS") {
+    if (event === "transaction.success" && verifiedStatus === "SUCCESS") {
       nextSubscriptionStatus = "active";
       nextAttemptStatus = "succeeded";
-    } else if (event === "transaction.failed" && ["FAILED", "FAILURE"].includes(verifiedStatus)) {
+    } else if (event === "transaction.failed" && verifiedStatus === "FAILED") {
       nextSubscriptionStatus = "failed";
       nextAttemptStatus = "failed";
-    } else if (event === "transaction.cancelled" && ["CANCELLED", "CANCELED", "FAILED"].includes(verifiedStatus)) {
+    } else if (event === "transaction.cancelled" && ["CANCELLED", "CANCELED"].includes(verifiedStatus)) {
       nextSubscriptionStatus = "cancelled";
       nextAttemptStatus = "failed";
     } else {
-      return json({ success: true, received: true, awaiting_final_status: true });
+      return json({ success: true, received: true, awaiting_final_status: true, provider_status: verifiedStatus });
     }
 
-    if (sub.status === "active" && nextSubscriptionStatus !== "active") {
-      return json({ success: true, received: true, already_active: true });
-    }
-
-    const oldMetadata = (sub.metadata || {}) as Record<string, unknown>;
-    const nextMetadata = {
-      ...oldMetadata,
+    const now = new Date();
+    const metadata = {
+      ...(sub.metadata || {}),
       saspay_status: verifiedStatus,
       saspay_transaction_id: paymentId,
       saspay_reference: verified?.reference || data?.reference || null,
-      saspay_network: verified?.network || data?.network || null,
       saspay_country: verified?.country || data?.country || null,
-      saspay_charged_amount: verified?.debited_amount || data?.charged || null,
-      saspay_net_amount: verified?.net_amount || data?.net_amount || null,
+      saspay_network: verified?.network || data?.network || null,
+      saspay_msisdn: verified?.msisdn || data?.msisdn || null,
       saspay_fee: verified?.client_fee || data?.fee || null,
+      saspay_debited_amount: verified?.debited_amount || data?.charged || null,
+      saspay_net_amount: verified?.net_amount || data?.net_amount || null,
       saspay_webhook_event: event
     };
-
     const update: Record<string, unknown> = {
       status: nextSubscriptionStatus,
       provider_reference: paymentId,
       payment_reference: paymentId,
-      metadata: nextMetadata,
+      metadata,
       updated_at: now.toISOString()
     };
     if (nextSubscriptionStatus === "active") {
       update.starts_at = now.toISOString();
       update.ends_at = addMonths(now, Number(sub.billing_period_months || 1)).toISOString();
     }
+
     const { error: updateError } = await admin.from("business_subscriptions").update(update)
       .eq("id", sub.id).eq("status", "pending");
     if (updateError) throw updateError;
-
     const { error: attemptError } = await admin.from("subscription_payment_attempts").update({
       status: nextAttemptStatus,
       provider_reference: paymentId,
       metadata: { saspay_event: event, saspay_status: verifiedStatus },
       updated_at: now.toISOString()
-    }).eq("subscription_id", sub.id).eq("provider", "saspay");
+    }).eq("subscription_id", sub.id).eq("provider", "saspay")
+      .eq("provider_reference", paymentId);
     if (attemptError) throw attemptError;
 
     return json({
@@ -201,7 +192,7 @@ Deno.serve(async (req: Request) => {
       status: nextSubscriptionStatus
     });
   } catch (error) {
-    console.error("SasPay webhook processing failed", error);
+    console.error("BATIYO SASPay webhook processing failed", error);
     return json({ success: false, error: "webhook_processing_failed" }, 500);
   }
 });
