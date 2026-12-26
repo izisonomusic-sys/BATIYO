@@ -651,7 +651,7 @@
     }).join('');
     const page = publicPage('Choisissez votre abonnement', 'Sélectionnez la durée qui correspond à votre activité. Chaque formule BATIYO Pro donne accès aux fonctionnalités avancées.',
       '<section class="pricing-intro mt-24"><span class="eyebrow">' + ui().icon('creditCard', 15) + ' BATIYO Pro</span>' +
-      '<h2>Un abonnement. Toute votre activité mieux suivie.</h2><p class="muted">Choisissez votre durée, puis renseignez vos coordonnées pour préparer le paiement mobile.</p></section>' +
+      '<h2>Un abonnement. Toute votre activité mieux suivie.</h2><p class="muted">Choisissez votre durée, puis finalisez le paiement sécurisé sur SASPay.</p></section>' +
       '<div class="grid grid-2 grid-4-md subscription-grid mt-16">' + cards + '</div>' +
       '<section class="free-plan card mt-24"><div><strong>Vous préférez commencer gratuitement ?</strong>' +
       '<p class="tiny muted mt-8">10 devis et 10 factures gratuits à vie, avec création de brouillons sans limite.</p></div>' +
@@ -704,7 +704,7 @@
       '<form id="subscriptionForm" class="form-grid mt-16" novalidate>' +
       '<div class="field"><label for="subscriberName">Nom et prénom</label><input class="input" id="subscriberName" name="name" type="text" autocomplete="name" placeholder="Ex. : Kossi Amégan" required></div>' +
       '<div class="field"><label for="subscriberEmail">Adresse e-mail</label><input class="input" id="subscriberEmail" name="email" type="email" autocomplete="email" placeholder="vous@exemple.com" required></div>' +
-      '<div class="banner banner-info"><span>' + ui().icon('shieldCheck', 18) + '</span><span>Le paiement est traité sur la page hébergée SASPay. Ne communiquez jamais votre code secret Mobile Money à BATIYO.</span></div>' +
+      '<div class="banner banner-info"><span>' + ui().icon('shield', 18) + '</span><span>Le paiement est traité sur la page hébergée SASPay. Ne communiquez jamais votre code secret Mobile Money à BATIYO.</span></div>' +
       '<button class="btn btn-primary btn-lg btn-block" type="submit">Continuer vers le paiement sécurisé</button>' +
       '<p id="checkoutFeedback" class="tiny muted" role="status">Connectez-vous à votre compte BATIYO avant de payer.</p></form></section></div>' +
       '<div class="center mt-16"><a href="#/pricing" class="btn btn-ghost btn-sm">' + ui().icon('arrowLeft', 15) + ' Changer de formule</a></div>', true);
