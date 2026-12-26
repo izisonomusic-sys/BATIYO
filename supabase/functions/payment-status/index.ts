@@ -73,105 +73,81 @@ Deno.serve(async (req: Request) => {
     if (subError) throw subError;
     if (!sub) return json({ error: "subscription_not_found" }, 404);
 
-    if (sub.provider === "saspay" && sub.status === "pending") {
+    // SoftPay direct : la référence est l'identifiant du paiement, pas une session checkout.
+    if (sub.provider === "saspay" && sub.status === "pending" && sub.provider_reference) {
       const apiKey = Deno.env.get("SASPAY_SECRET_KEY") || "";
       const base = apiBase(apiKey);
-      const metadata = (sub.metadata || {}) as Record<string, unknown>;
-      const sessionId = String(metadata.saspay_checkout_session_id || sub.provider_reference || "");
-      if (!base || !sessionId) {
-        return json({
-          status: "pending",
-          provider: "saspay",
-          message: "Le paiement est en attente de configuration ou de confirmation."
-        });
-      }
-
-      const sessionResponse = await fetch(base + "/checkout-sessions/" +
-        encodeURIComponent(sessionId) + "/status/", {
-        headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
-        signal: AbortSignal.timeout(15000)
-      });
-      const sessionPayload = await sessionResponse.json().catch(() => ({}));
-      const session = sessionPayload?.data || sessionPayload;
-      if (!sessionResponse.ok || sessionPayload?.success === false) {
-        return json({
-          status: "pending",
-          provider: "saspay",
-          message: "SasPay n'a pas encore retourné un statut définitif. Réessayez dans quelques instants."
-        }, 200);
-      }
-
-      const sessionStatus = String(session?.status || "").toUpperCase();
-      if (sessionStatus === "EXPIRED" || sessionStatus === "CANCELLED" || sessionStatus === "CANCELED") {
-        const nextStatus = sessionStatus === "EXPIRED" ? "expired" : "cancelled";
-        const attemptStatus = sessionStatus === "EXPIRED" ? "expired" : "failed";
-        const now = new Date().toISOString();
-        const { error: updateError } = await admin.from("business_subscriptions").update({
-          status: nextStatus,
-          updated_at: now,
-          metadata: { ...metadata, saspay_checkout_status: sessionStatus }
-        }).eq("id", sub.id).eq("status", "pending");
-        if (updateError) throw updateError;
-        const { error: attemptError } = await admin.from("subscription_payment_attempts").update({
-          status: attemptStatus,
-          metadata: { saspay_checkout_status: sessionStatus },
-          updated_at: now
-        }).eq("subscription_id", sub.id).eq("provider", "saspay");
-        if (attemptError) throw attemptError;
-        sub.status = nextStatus;
-      } else if (sessionStatus === "PAID" && session?.transaction_id) {
-        const paymentId = String(session.transaction_id);
+      if (base) {
         const verifyResponse = await fetch(base + "/payments/" +
-          encodeURIComponent(paymentId) + "/verify/", {
+          encodeURIComponent(sub.provider_reference) + "/verify/", {
           headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
           signal: AbortSignal.timeout(15000)
         });
         const verifyPayload = await verifyResponse.json().catch(() => ({}));
         const verified = verifyPayload?.data || verifyPayload;
-        const verifiedAmount = Number(verified?.requested_amount);
-        const currency = String(verified?.currency || "").toUpperCase();
-        const verifiedStatus = String(verified?.status || "").toUpperCase();
-        const marker = subMarker(verified?.description);
-        if (verifyResponse.ok && verifyPayload?.success !== false &&
-            verifiedStatus === "SUCCESS" && currency === "XOF" &&
-            Number.isFinite(verifiedAmount) && verifiedAmount === Number(sub.amount_fcfa) &&
-            marker === sub.id) {
-          const now = new Date();
-          const end = addMonths(now, Number(sub.billing_period_months || 1));
-          const nextMetadata = {
-            ...metadata,
-            saspay_checkout_status: "PAID",
-            saspay_transaction_id: paymentId,
-            saspay_verified_status: verifiedStatus,
-            saspay_network: verified?.network || null,
-            saspay_country: verified?.country || null,
-            saspay_charged_amount: verified?.debited_amount || null,
-            saspay_net_amount: verified?.net_amount || null
-          };
-          const { error: updateError } = await admin.from("business_subscriptions").update({
-            status: "active",
-            starts_at: now.toISOString(),
-            ends_at: end.toISOString(),
-            provider_reference: paymentId,
-            payment_reference: paymentId,
-            metadata: nextMetadata,
-            updated_at: now.toISOString()
-          }).eq("id", sub.id).eq("status", "pending");
-          if (updateError) throw updateError;
-          const { error: attemptError } = await admin.from("subscription_payment_attempts").update({
-            status: "succeeded",
-            provider_reference: paymentId,
-            metadata: { verified_by_polling: true, saspay_checkout_session_id: sessionId },
-            updated_at: now.toISOString()
-          }).eq("subscription_id", sub.id).eq("provider", "saspay");
-          if (attemptError) throw attemptError;
-          sub.status = "active";
-          sub.ends_at = end.toISOString();
-        } else if (verifyResponse.ok && verifiedStatus === "SUCCESS") {
-          return json({
-            error: "payment_verification_mismatch",
-            message: "Le paiement est confirmé par SasPay, mais ses informations ne correspondent pas exactement à l'abonnement BATIYO. L'accès n'a pas été activé."
-          }, 409);
+        if (verifyResponse.ok && verifyPayload?.success !== false) {
+          const verifiedStatus = String(verified?.status || "").toUpperCase();
+          const verifiedAmount = Number(verified?.requested_amount);
+          const currency = String(verified?.currency || "").toUpperCase();
+          const marker = subMarker(verified?.description);
+          if (verifiedStatus === "SUCCESS") {
+            if (!Number.isFinite(verifiedAmount) || verifiedAmount !== Number(sub.amount_fcfa) ||
+                currency !== "XOF" || marker !== sub.id) {
+              return json({
+                error: "payment_verification_mismatch",
+                message: "SasPay signale un paiement réussi, mais son montant ou ses références ne correspondent pas à cet abonnement. L'accès n'a pas été activé."
+              }, 409);
+            }
+            const now = new Date();
+            const end = addMonths(now, Number(sub.billing_period_months || 1));
+            const nextMetadata = {
+              ...(sub.metadata || {}),
+              saspay_status: verifiedStatus,
+              saspay_reference: verified?.reference || null,
+              saspay_network: verified?.network || null,
+              saspay_country: verified?.country || null,
+              saspay_debited_amount: verified?.debited_amount || null,
+              saspay_net_amount: verified?.net_amount || null,
+              verified_by_polling: true
+            };
+            const { error: updateError } = await admin.from("business_subscriptions").update({
+              status: "active",
+              starts_at: now.toISOString(),
+              ends_at: end.toISOString(),
+              payment_reference: sub.provider_reference,
+              metadata: nextMetadata,
+              updated_at: now.toISOString()
+            }).eq("id", sub.id).eq("status", "pending");
+            if (updateError) throw updateError;
+            const { error: attemptError } = await admin.from("subscription_payment_attempts").update({
+              status: "succeeded",
+              metadata: { verified_by_polling: true, saspay_status: verifiedStatus },
+              updated_at: now.toISOString()
+            }).eq("subscription_id", sub.id).eq("provider", "saspay")
+              .eq("provider_reference", sub.provider_reference);
+            if (attemptError) throw attemptError;
+            sub.status = "active";
+            sub.ends_at = end.toISOString();
+          } else if (["FAILED", "CANCELLED", "CANCELED"].includes(verifiedStatus)) {
+            const next = verifiedStatus === "FAILED" ? "failed" : "cancelled";
+            const now = new Date().toISOString();
+            const { error: updateError } = await admin.from("business_subscriptions").update({
+              status: next,
+              metadata: { ...(sub.metadata || {}), saspay_status: verifiedStatus },
+              updated_at: now
+            }).eq("id", sub.id).eq("status", "pending");
+            if (updateError) throw updateError;
+            const { error: attemptError } = await admin.from("subscription_payment_attempts").update({
+              status: "failed",
+              metadata: { verified_by_polling: true, saspay_status: verifiedStatus },
+              updated_at: now
+            }).eq("subscription_id", sub.id).eq("provider", "saspay")
+              .eq("provider_reference", sub.provider_reference);
+            if (attemptError) throw attemptError;
+            sub.status = next;
+          }
+        } else {
+          console.warn("SasPay verification deferred", verifyResponse.status);
         }
       }
     }
