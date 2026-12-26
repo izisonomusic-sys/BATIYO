@@ -152,7 +152,7 @@
 
     if (!items.length) {
       wrap.appendChild(ui().emptyState({
-        icon: 'box', title: 'Aucun article', text: 'Ajoutez vos propres prix et unités : ils seront utilisés en priorité dans vos devis.',
+        icon: 'box', title: 'Aucun article', text: 'Ajoutez vos propres articles pour les retrouver rapidement dans vos devis.',
         actionLabel: 'Ajouter un article', onAction: function () { C().catalogItemForm(null, null); }
       }));
     } else {
@@ -160,11 +160,7 @@
       const host = B.$('[data-list]', list);
       items.forEach(function (it) {
         const row = B.el('<div class="list-item" style="cursor:default"><div class="avatar ' + (it.favorite ? 'warn' : 'neutral') + '">' + ui().icon(it.favorite ? 'star' : 'box', 18) + '</div>' +
-          '<div class="body"><div class="t1">' + h(it.name) + (it.business_id ? ' ' + ui().badge('Mon article', 'primary') : '') + '</div>' +
-          '<div class="t2">' + h(B.catalogCategory(it.category).label) + ' · ' + h(B.unitLabel(it.unit)) +
-          (it.last_price != null ? ' · dernier prix ' + B.money(it.last_price) : '') +
-          (it.usage_count ? ' · utilisé ' + it.usage_count + '×' : '') + '</div></div>' +
-          '<div class="end"><div class="amount mono">' + B.money(it.last_price != null ? it.last_price : it.default_price) + '</div></div>' +
+          '<div class="body"><div class="t1">' + h(it.name) + '</div></div>' +
           '<span data-menu></span></div>');
         B.$('[data-menu]', row).appendChild(ui().actionsMenu([
           { label: it.favorite ? 'Retirer des favoris' : 'Marquer favori', icon: 'star', onClick: function () { B.catalogService.toggleFavorite(it.id); B.router.refresh(); } },
