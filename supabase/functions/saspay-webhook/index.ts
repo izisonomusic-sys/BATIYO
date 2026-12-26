@@ -51,56 +51,54 @@ Deno.serve(async (req: Request) => {
     }
     if (req.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
 
-    // Les sondes de disponibilité du tableau SASPAY sont de petits POST sans
-    // signature. On les accuse réception sans lancer de traitement financier.
-    // Toute notification de paiement doit porter sa signature HMAC.
-    const probeSignature = req.headers.get("X-Webhook-Signature") || "";
-    const contentLength = Number(req.headers.get("content-length") || "0");
-    if (!probeSignature && contentLength > 0 && contentLength <= 512) {
-      const probeBody = await req.text();
+    // Les sondes de disponibilité du tableau SASPAY peuvent être signées,
+    // mais ne contiennent pas de référence de paiement réelle. On leur répond
+    // 200 sans modifier les abonnements. Les vrais événements restent HMAC.
+    const rawBody = await req.text();
+    let preliminary: any = null;
+    try { preliminary = JSON.parse(rawBody || "{}"); } catch { /* invalid probe body */ }
+
+    const signatureHeader = req.headers.get("X-Webhook-Signature") || "";
+    const eventCandidates = [
+      preliminary?.event,
+      preliminary?.event_type,
+      preliminary?.eventType,
+      preliminary?.type,
+      preliminary?.name,
+      preliminary?.data?.event,
+      req.headers.get("X-Webhook-Event")
+    ].map(value => String(value || "").trim().toLowerCase());
+    const normalizedEvents = eventCandidates.map(value => value.replace(/[\\s_-]+/g, "."));
+    const isTestEvent =
+      normalizedEvents.includes("webhook.test") ||
+      /webhook[\\s._-]*test/i.test(rawBody);
+
+    const dataForProbe = preliminary?.data || {};
+    const paymentIdPresent = Boolean(
+      dataForProbe?.id || dataForProbe?.payment_id || dataForProbe?.transaction_id ||
+      preliminary?.payment_id || preliminary?.transaction_id
+    );
+    const isFinancialEvent = normalizedEvents.some(value =>
+      /^transaction\\.(success|failed|cancelled)$/.test(value)
+    );
+    const isConnectivityProbe =
+      rawBody.length <= 512 && !paymentIdPresent && !isFinancialEvent;
+
+    if (isTestEvent || isConnectivityProbe) {
       console.log("SASPAY webhook connectivity probe acknowledged", {
-        contentLength,
-        bodyLength: probeBody.length
+        bodyLength: rawBody.length,
+        signaturePresent: Boolean(signatureHeader),
+        event: normalizedEvents[0] || "unspecified"
       });
       return json({ success: true, received: true, verification: true, processing: false });
     }
-
-    const rawBody = await req.text();
-    let preliminary: any = null;
-  try { preliminary = JSON.parse(rawBody || "{}"); } catch { /* signature validation will reject */ }
-  // SasPay peut présenter l'événement de validation dans le corps ou dans l'en-tête.
-  const eventCandidates = [
-    preliminary?.event,
-    preliminary?.event_type,
-    preliminary?.eventType,
-    preliminary?.type,
-    preliminary?.name,
-    preliminary?.data?.event,
-    req.headers.get("X-Webhook-Event")
-  ].map(value => String(value || "").trim().toLowerCase());
-  const isTestEvent =
-    eventCandidates.some(value => value.replace(/[\\s_-]+/g, ".") === "webhook.test") ||
-    /webhook[\\s._-]*test/i.test(rawBody);
-
-  const signatureHeader = req.headers.get("X-Webhook-Signature") || "";
-  // Le test de connectivité du tableau de bord peut être un petit POST sans
-  // signature ni identifiant de transaction. On l'accuse réception sans
-  // jamais toucher aux abonnements. Les événements financiers restent signés.
-  const isUnsignedProbe =
-    !signatureHeader &&
-    rawBody.length <= 256 &&
-    !/(transaction\\.(success|failed|cancelled)|"id"\\s*:|"amount"\\s*:)/i.test(rawBody);
-
-  if (isTestEvent || isUnsignedProbe) {
-    return json({ success: true, received: true, verification: true, processing: false });
-  }
 
   const webhookSecret = Deno.env.get("SASPAY_WEBHOOK_SECRET") || "";
   const apiKey = Deno.env.get("SASPAY_SECRET_KEY") || "";
   const base = apiBase(apiKey);
   if (!webhookSecret || !base) return json({ success: false, error: "saspay_webhook_not_configured" }, 503);
 
-  const signature = req.headers.get("X-Webhook-Signature") || "";
+  const signature = signatureHeader;
   const timestamp = req.headers.get("X-Webhook-Timestamp") || "";
   const timestampNumber = Number(timestamp);
   if (!/^\d+$/.test(timestamp) || !Number.isFinite(timestampNumber) ||
