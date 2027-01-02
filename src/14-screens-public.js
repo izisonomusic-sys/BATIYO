@@ -466,6 +466,10 @@
               ui().toast(res.error || 'Vérifiez les informations saisies.', 'error');
               return;
             }
+            /* Événement de conversion : uniquement après confirmation de création du compte. */
+            if (typeof window.batiyoMetaTrack === 'function') {
+              window.batiyoMetaTrack('CompleteRegistration', { content_name: 'Compte BATIYO' });
+            }
             ui().toast('Votre compte est créé. Bienvenue sur BATIYO !', 'success');
             B.router.go('/dashboard');
           }
