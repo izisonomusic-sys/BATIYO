@@ -609,7 +609,8 @@
           const provider = authUser && authUser.data && authUser.data.user && authUser.data.user.app_metadata
             ? authUser.data.user.app_metadata.provider : null;
           const localUser = B.session.user();
-          const destination = provider === 'google' && !(localUser && localUser.profession_id) ? '/onboarding' : '/dashboard';
+          window.BATIYO_GOOGLE_SIGNUP_PENDING = provider === 'google' && !(localUser && localUser.profession_id);
+          const destination = window.BATIYO_GOOGLE_SIGNUP_PENDING ? '/onboarding' : '/dashboard';
           history.replaceState(null, '', location.pathname + location.hash);
           location.hash = destination;
         }).catch(function () { location.hash = '/dashboard'; });
