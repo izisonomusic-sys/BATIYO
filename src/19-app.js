@@ -187,6 +187,13 @@
       document.body.classList.toggle('no-fab', FAB_PATHS.indexOf(path) === -1);
 
       router.ctx = { path: path, query: query, params: params, route: route };
+      /* Mesure des navigations internes (BATIYO est une SPA avec routes hash). */
+      if (typeof window.batiyoMetaTrack === 'function') {
+        window.batiyoMetaTrack('PageView', {
+          page_path: path,
+          page_title: route.title || (path === '/' ? 'Accueil BATIYO' : 'BATIYO')
+        });
+      }
       const view = route.screen(router.ctx);
       router.current = view;
       document.body.style.overflow = '';
