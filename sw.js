@@ -1,6 +1,6 @@
 /* BATIYO — Service worker PWA
    Réseau prioritaire et cache de secours hors connexion. */
-const CACHE = 'batiyo-v47';
+const CACHE = 'batiyo-v48-meta-pixel';
 const ASSETS = [
   './',
   './index.html',
