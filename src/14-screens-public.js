@@ -580,6 +580,13 @@
       form.appendChild(B.el('<div class="center mt-16 tiny muted">Vos données sont enregistrées dans votre espace BATIYO et restent accessibles hors connexion.</div>'));
     }
     function finish() {
+      /* Conversion Google : seulement après la fin de l'onboarding initial. */
+      if (window.BATIYO_GOOGLE_SIGNUP_PENDING) {
+        if (typeof window.batiyoMetaTrack === 'function') {
+          window.batiyoMetaTrack('CompleteRegistration', { content_name: 'Compte BATIYO', method: 'Google' });
+        }
+        window.BATIYO_GOOGLE_SIGNUP_PENDING = false;
+      }
       host.innerHTML = '';
       const card = B.el('<div class="card card-pad-lg center animate-rise"></div>');
       card.innerHTML = '<div style="width:64px;height:64px;margin:6px auto 14px;border-radius:20px;background:var(--success-soft);color:#166534;display:grid;place-items:center">' + ui().icon('checkCircle', 34) + '</div>' +
